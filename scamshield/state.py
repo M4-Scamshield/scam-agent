@@ -1,8 +1,9 @@
-from typing import Literal, TypedDict
+from typing import Annotated, Callable, Literal, NotRequired, TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 StateCode = Literal["F1", "F2", "F3", "F4", "F5", "F6"]
+LineNumber = Annotated[int, Field(gt=0, strict=True)]
 
 
 class JevDecision(BaseModel):
@@ -14,7 +15,7 @@ class JevDecision(BaseModel):
 
 
 class NewLine(BaseModel):
-    seq: int
+    seq: int = Field(ge=1, strict=True)
     # "[화자] 발화"
     text: str = Field(min_length=1)
 
@@ -22,6 +23,7 @@ class NewLine(BaseModel):
 class ToolRecord(BaseModel):
     name: str
     status: Literal["flagged", "not_found", "error"]
+    evidence_lines: list[LineNumber] = []
 
 
 def _none_to_empty(value):
@@ -47,6 +49,8 @@ class StateJudgment(BaseModel):
     actions: list[str] = []
     call_context: CallContext = CallContext()
     tools: list[ToolRecord] = []
+    evidence_lines: list[LineNumber] = []
+    context_lines: list[LineNumber] = []
 
     # 저노력 Haiku가 null이나 객체 항목을 내도 그 상태를 버리지 않는다.
     _empty = field_validator("response", mode="before")(_none_to_empty)
@@ -74,6 +78,8 @@ class StateAnalysis(BaseModel):
     response: str
     actions: list[str]
     tools: list[ToolRecord]
+    evidence_seqs: list[int] = []
+    context_seqs: list[int] = []
 
 
 class Handled(BaseModel):
@@ -83,6 +89,33 @@ class Handled(BaseModel):
     actions: list[str]
     evidence_seqs: list[int]
     judged_at: float
+    context_seqs: list[int] = []
+
+
+class LineReference(BaseModel):
+    seq: int | None = None
+    fingerprint: str
+
+
+class AnalysisFailure(BaseModel):
+    stage: Literal["jev", "llm"]
+    code: str
+    state: StateCode | None = None
+    attempts: int = Field(ge=1, le=4)
+    seqs: list[int]
+
+
+class AnalysisProgress(BaseModel):
+    status: Literal["analyzing", "completed", "failed"]
+    stage: Literal["pipeline", "jev", "llm"] = "pipeline"
+    state: StateCode | None = None
+    attempt: int = Field(default=0, ge=0, le=4)
+    max_attempts: int = 4
+    seqs: list[int] = []
+    failures: list[AnalysisFailure] = []
+
+
+ProgressCallback = Callable[[AnalysisProgress], None]
 
 
 class Held(BaseModel):
@@ -99,17 +132,22 @@ class AgentMemory(BaseModel):
     call_context: CallContext = CallContext()
     seen: list[StateCode] = []
     held: dict[StateCode, Held] = {}
+    line_refs: list[LineReference] = []
+    failures: dict[str, AnalysisFailure] = {}
 
 
 class AnalysisOutcome(BaseModel):
-    status: Literal["위험", "주의", "정상"]
-    score: int = Field(ge=0, le=100)
+    status: Literal["위험", "주의", "정상"] | None
+    score: int | None = Field(ge=0, le=100)
     message: str | None
     reason: str | None
     evidence_seqs: list[int]
     states: dict[str, JevDecision]
     state_analyses: list[StateAnalysis]
     state: dict
+    context_seqs: list[int] = []
+    analysis_status: Literal["completed", "failed"] = "completed"
+    failures: list[AnalysisFailure] = []
 
 
 class ChatMessage(BaseModel):
@@ -159,14 +197,17 @@ class SupervisorOutcome(BaseModel):
     # 서버가 history에 추가할, 실제 통화 분석에 전달된 새 줄(STT와 일반 채팅).
     appended_lines: list[NewLine]
     state: dict
+    analysis_status: Literal["completed", "failed"] = "completed"
+    failures: list[AnalysisFailure] = []
 
 
 class SupervisorInput(TypedDict):
-    history: list[str]
+    history: list[str | NewLine]
     new_lines: list[dict]
     chat: list[dict]
     memory: dict | None
     now: float
+    on_progress: NotRequired[ProgressCallback | None]
 
 
 class SupervisorState(SupervisorInput, total=False):
@@ -182,14 +223,16 @@ class SupervisorState(SupervisorInput, total=False):
 
 
 class AnalyzeInput(TypedDict):
-    history: list[str]
+    history: list[str | NewLine]
     new_lines: list[dict]
     memory: dict
     now: float
+    on_progress: NotRequired[ProgressCallback | None]
 
 
 class AgentState(AnalyzeInput, total=False):
     lines: list[str]
+    line_seqs: list[int | None]
     states: dict
     todo: dict
     state_analyses: list[dict]

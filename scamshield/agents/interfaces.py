@@ -13,7 +13,7 @@ class Detector(Protocol):
 
 class Analyst(Protocol):
     def judge(self, request: dict) -> dict:
-        """Judge one state; return StateJudgment fields. Raise PipelineError only for auth failure."""
+        """Judge one state with selected evidence; transient errors retry, config/auth errors stop."""
         ...
 
 
@@ -64,4 +64,8 @@ class OfflineAnalyst:
             "actions": [],
             "call_context": {"purpose": "", "claimed_identity": ""},
             "tools": [],
+            "evidence_lines": [
+                position for position in request["detected_lines"]
+                if any(word in request["lines"][position - 1] for word in OFFLINE_KEYWORDS[request["state"]])
+            ],
         }
