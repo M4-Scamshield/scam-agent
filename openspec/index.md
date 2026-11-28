@@ -22,6 +22,8 @@
 
 ## 분석 실패 대응 — 진행 중(agent 구현·회귀 검증 완료, BE·프론트 후속)
 
+검토·인계: [PR #18](https://github.com/M4-Scamshield/scam-agent/pull/18), head는 fix/analysis-failure-handling, base는 main. merge는 실행하지 않았다.
+
 2026-11-28 기능상 위험 검토 후 사용자가 분석 실패 대응부터 개선하고 작은 커밋으로 나눠 push하도록 요청했다. `fix/analysis-failure-handling`에서 전체 문맥·최대 3회 추가 재시도·진행/실패 상태·원래 seq·선택 근거·위험 조회 근거 보존을 agent와 Supervisor·CLI에 구현했다. [분석 문서](../docs/analysis/runtime-risk-review.md)는 수정 전 재현을 보존하고 현재 계약은 [State·Graph](../docs/design/state-and-graph.md)에 있다.
 
 별도 BE·프론트는 수정하지 않았고 실제 모델 호출도 하지 않았다. 실제 화면 연결과 누적 재시도에 맞춘 HTTP/작업 임대 조정·실제 품질 평가는 후속이다. 검증·커밋·원격 반영은 work에 구분한다.
