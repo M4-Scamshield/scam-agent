@@ -20,6 +20,16 @@
 
 공통 설계의 기준은 `docs/design/`, 현재 구현 설명은 `docs/architecture/`에 둔다. change 문서는 해당 변경의 요구와 적용 방법·진행을 담고 상위 문서로 연결한다. 변경이 반영되면 관련 기준 문서를 갱신하고, 본문의 관련 문서 항목에서 해당 change와 검증 기록으로 연결한다.
 
+## Google Safe Browsing URL 도구 — 완료(실제 Google·agent·bridge 호환 검증)
+
+2026-11-29 요청으로 check_url을 Google v5 실제 조회로 전환하고 tools 패키지에 구현·스키마·실행·Mock을 분리한다. 기존 backend URL 응답·offline을 유지하며 캐시 만료를 반영한다. 실제 키로 일반·위험 테스트 URL 및 기존 bridge JSON 응답을 확인했다. 관리 파일+이번 변경의 임시 사본에서 전체 205개·문서 검사를 통과했고 기존 backend bridge 테스트 29개도 통과했다. 이후 사용자 요청으로 기존 미추적 리딩방 실험 자료와 실패 테스트를 삭제했다. 초기 실패·정리 범위와 별도 로컬 연동 문서 미등록 5건은 work에 구분한다. 게시 브랜치는 feat/google-safe-browsing-url이다.
+
+- [proposal](changes/google-safe-browsing-url/proposal.md): 요청·목표·범위.
+- [spec](changes/google-safe-browsing-url/spec.md): 입력·실패·캐시·호환 요구.
+- [design](changes/google-safe-browsing-url/design.md): 패키지·Protobuf·backend 경계.
+- [tasks](changes/google-safe-browsing-url/tasks.md): 완료 범위.
+- [work](changes/google-safe-browsing-url/work.md): 실행 결과·한계·다음 행동.
+
 ## 분석 실패 대응 — 진행 중(agent 구현·회귀 검증 완료, BE·프론트 후속)
 
 검토·인계: [PR #18](https://github.com/M4-Scamshield/scam-agent/pull/18), head는 fix/analysis-failure-handling, base는 main. merge는 실행하지 않았다.

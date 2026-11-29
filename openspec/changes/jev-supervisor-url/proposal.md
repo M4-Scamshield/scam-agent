@@ -1,5 +1,7 @@
 # Jev Supervisor와 채팅 URL 분석
 
+2026-11-29 후속: 당시 Mock 범위는 [Google Safe Browsing 전환](../google-safe-browsing-url/proposal.md)에서 확장한다. 아래는 최초 변경 기록이다.
+
 ## 문제와 목표
 
 2026-11-23 사용자 요청: 기존 STT 통화 분석 위에 Jev Supervisor를 두고, 채팅의 URL은 별도 에이전트가 Tool Calling으로 확인한다. URL 검색 도구는 Mock 함수로 한정한다. 에이전트는 `scamshield/agents/`에 역할별로 정리하며 `supervisor.py` 외에는 `*_agent.py`, 기존 Haiku 분석은 `analysis_agent.py`로 이름 붙인다.

@@ -23,7 +23,7 @@ def message(text=FLAGGED, mid="chat-1", seq=1):
 def pipeline():
     detector = Mock(wraps=OfflineDetector())
     router = Mock(wraps=OfflineSupervisor())
-    urls = Mock(wraps=OfflineURLAnalyst())
+    urls = Mock(wraps=OfflineURLAnalyst(), is_mock=True)
     return SupervisorPipeline(CallPipeline(detector, OfflineAnalyst()), router, urls), detector, router, urls
 
 

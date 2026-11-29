@@ -1,4 +1,4 @@
-"""F1·F3 Mock tool. 고정 목록으로 조회하며 대화 원문은 받지 않는다.
+"""고정 목록 Mock 도구. 실제 Google URL 조회와 별도로 유지한다.
 
 결과 status는 flagged(위험으로 조회됨), not_found(조회 대상 없음), error(조회 실패)다.
 not_found는 안전하다는 뜻이 아니다.
@@ -33,7 +33,7 @@ def check_account(account_number: str) -> dict:
     return {"status": "not_found", "detail": "신고 이력이 조회되지 않았습니다. 안전하다는 뜻은 아닙니다."}
 
 
-def check_url(url: str) -> dict:
+def mock_check_url(url: str) -> dict:
     if not isinstance(url, str) or not url.strip():
         return {"status": "error", "detail": "주소가 비어 있어 조회하지 못했습니다."}
     text = url.strip()
@@ -62,65 +62,3 @@ def check_phone(phone_number: str, claimed_institution: str = "") -> dict:
     if official is not None and digits not in official:
         return {"status": "flagged", "detail": f"{claimed_institution} 대표번호({', '.join(sorted(official))})와 다릅니다."}
     return {"status": "not_found", "detail": "대표번호 목록과 비교할 수 없거나 일치합니다. 안전하다는 뜻은 아닙니다."}
-
-
-TOOL_FUNCTIONS = {
-    "check_account": check_account,
-    "check_url": check_url,
-    "check_app": check_app,
-    "check_phone": check_phone,
-}
-
-TOOL_SCHEMAS = {
-    "check_account": {
-        "name": "check_account",
-        "description": "대화에 나온 계좌번호가 사기 신고 계좌인지 조회한다. 계좌번호가 대화에 나왔을 때만 부른다.",
-        "input_schema": {
-            "type": "object",
-            "properties": {"account_number": {"type": "string", "description": "대화에 나온 계좌번호"}},
-            "required": ["account_number"],
-        },
-    },
-    "check_url": {
-        "name": "check_url",
-        "description": "대화에서 접속하라고 한 링크·인터넷 주소가 피싱 신고 주소인지 조회한다.",
-        "input_schema": {
-            "type": "object",
-            "properties": {"url": {"type": "string", "description": "대화에 나온 주소"}},
-            "required": ["url"],
-        },
-    },
-    "check_app": {
-        "name": "check_app",
-        "description": "대화에서 설치하라고 한 앱이 원격제어 앱인지 조회한다.",
-        "input_schema": {
-            "type": "object",
-            "properties": {"app_name": {"type": "string", "description": "대화에 나온 앱 이름"}},
-            "required": ["app_name"],
-        },
-    },
-    "check_phone": {
-        "name": "check_phone",
-        "description": "대화에서 걸라고 한 전화번호가 상대가 내세운 기관의 대표번호와 같은지 조회한다.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "phone_number": {"type": "string", "description": "대화에 나온 전화번호"},
-                "claimed_institution": {"type": "string", "description": "상대가 내세운 기관 이름(예: 금융감독원)"},
-            },
-            "required": ["phone_number"],
-        },
-    },
-}
-
-STATE_TOOLS = {"F1": ("check_account",), "F3": ("check_url", "check_app", "check_phone")}
-
-
-def run_tool(name: str, arguments) -> dict:
-    func = TOOL_FUNCTIONS.get(name)
-    if func is None or not isinstance(arguments, dict):
-        return {"status": "error", "detail": "알 수 없는 조회 요청입니다."}
-    try:
-        return func(**arguments)
-    except Exception:  # Haiku가 낸 잘못된 입력이 같은 응답의 다른 tool 결과까지 버리게 하지 않는다.
-        return {"status": "error", "detail": "조회 입력이 잘못되었습니다."}

@@ -147,7 +147,7 @@ URL 안전 확인만 요청한 채팅과 송금·정보 요구가 섞인 채팅�
 1. 첫 응답에서 `check_account(11122233334444)`를 실행해 flagged를 얻은 뒤, 두 번째 응답에 `AnalystError(TIMEOUT)`을 주입했다. risky 결과 대신 예외가 전파됐다. 현재 flagged 보존은 두 번째 응답의 파싱 실패만 감싼다.
 2. 계좌번호가 없는 대화에 대해 모델의 tool_use에 위 번호를 넣었다. 원문 포함 여부 검증 없이 flagged 조회 결과를 받아들였다. 모델이 실제로 이 환각을 일으켰다는 측정은 아니다.
 
-근거: [HaikuAnalyst.judge](../../scamshield/agents/analysis_agent.py), [도구 실행](../../scamshield/tools.py). 도구 결과 보존은 R1 개선과 함께 다룰 후보이며, 추출 값의 원문 대조와 상태별 허용 도구 검증은 별도 후속으로 둔다. [URL 전용 agent](../../scamshield/agents/url_agent.py)는 요청 주소와 도구를 검증하므로 통화 agent와 구분한다.
+근거: [HaikuAnalyst.judge](../../scamshield/agents/analysis_agent.py), [도구 실행](../../scamshield/tools/registry.py). 도구 결과 보존은 R1 개선과 함께 다룰 후보이며, 추출 값의 원문 대조와 상태별 허용 도구 검증은 별도 후속으로 둔다. [URL 전용 agent](../../scamshield/agents/url_agent.py)는 요청 주소와 도구를 검증하므로 통화 agent와 구분한다.
 
 ### R8 — 시간 경과와 의심 해소가 같은 결과가 됨
 

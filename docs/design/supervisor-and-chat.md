@@ -4,14 +4,14 @@
 
 ## 입력과 실행
 
-입구는 [SupervisorPipeline](../../scamshield/agents/supervisor.py)의 `analyze(history, new_lines, state, now, *, chat=None)`다. `build_supervisor_pipeline(offline=True)`는 명시적인 규칙 대역이다. live는 Jev Supervisor와 기존 Jev 감지·Haiku 분석, Haiku URL agent를 사용한다. URL 검색은 두 모드 모두 Mock이다.
+입구는 [SupervisorPipeline](../../scamshield/agents/supervisor.py)의 `analyze(history, new_lines, state, now, *, chat=None)`다. `build_supervisor_pipeline(offline=True)`는 명시적인 규칙 대역이다. live는 Jev Supervisor와 기존 Jev 감지·Haiku 분석, Haiku URL agent를 사용한다. live URL 검색은 Google Safe Browsing v5, offline은 명시적 Mock이다. 2026-11-29 전환은 [변경 기록](../../openspec/changes/google-safe-browsing-url/work.md)에 있다.
 
 ```mermaid
 flowchart TD
     I[새 STT·chat·이전 state] --> P[update_context: 검증·중복 제외·URL 추출]
     P --> S[Jev Supervisor: call/url]
     S -->|통화 분석| C[call_agent: 기존 F1~F6·Haiku 분석]
-    S -->|URL 전용| U[url_agent: Haiku Tool Calling → Mock]
+    S -->|URL 전용| U[url_agent: Haiku Tool Calling → URL 도구]
     S -->|새 작업 없음| F[finalize]
     C -->|새 URL 있음| U
     C -->|없음| F
@@ -44,7 +44,7 @@ Supervisor는 처리하지 않은 STT·채팅과 `pending_urls`만 보고 call/u
 |---|---|
 | `call_state` | 기존 AgentMemory(판단·보류·시각·통화 맥락). 대화 원문은 포함하지 않는다. |
 | `chat_receipts` | ID별 `{fingerprint, call_done, urls_done}`. 원문 대신 내용/seq의 해시와 경로별 완료 여부. |
-| `url_cache` | 정규화 주소별 성공한 조회 결과. 현재 Mock에서는 `risky` 또는 `unknown`. 오류는 캐시하지 않는다. |
+| `url_cache` | 정규화 주소별 성공한 조회 결과. `risky` 또는 `unknown`. 실제 결과는 Google 유효기간 안에서만 재사용하고 오류는 캐시하지 않는다. |
 
 두 완료 플래그가 true인 메시지는 다시 라우팅하지 않는다. URL 실패 시 `urls_done=false`를 유지한다. 이미 통화 분석한 채팅은 실패 URL을 재시도해도 다시 통화 분석하지 않는다. 여러 주소 중 성공한 것은 재사용하고 실패한 주소만 조회한다. 다른 ID의 채팅이 같은 URL을 보내도 통화 내 캐시를 쓴다. 이 캐시는 통화 범위이며 전역·영구 안전 인증이 아니다.
 
@@ -54,13 +54,23 @@ Supervisor는 처리하지 않은 STT·채팅과 `pending_urls`만 보고 call/u
 
 [URL agent](../../scamshield/agents/url_agent.py)는 요청 URL만 `check_url`로 호출할 수 있다. 다른 주소·도구 호출은 실행하지 않는다. 한 URL에 모델 최대 2회(도구 요청과 결과를 받은 마무리), 조회는 1회다. 도구 미호출은 오류다. 마무리 모델 실패에도 받은 tool 결과는 보존하며, 모델이 안전하다고 말해도 도구 근거를 바꾸지 못한다.
 
-| Mock 결과 | URL 판정 |
+| 도구 결과 | URL 판정 |
 |---|---|
 | `flagged` | `risky` |
 | `not_found` | `unknown` — 안전하다는 뜻이 아님 |
 | `error` | `error` — 재시도 대상 |
 
-응답에 `is_mock=true`를 남긴다. 실제 사이트에 접속하거나 DNS·평판 서비스를 조회하지 않는다. Mock 판정으로 실제 사이트의 안전성을 보장하지 않는다. 인증·요청 설정 오류는 PipelineError, 그 밖의 URL 실패는 URL별 error다.
+live는 [tools/url.py](../../scamshield/tools/url.py)의 check_url(url)로 Google Safe Browsing v5 GET /v5/urls:search를 호출한다. 입력은 HTTP(S) URL 문자열 하나이며 scheme 생략은 HTTPS로 보완한다. 공유 [정규화](../../scamshield/urls.py)에서 호스트·port·인증 정보·공백 등을 검증한다. 대상 사이트에는 접속하지 않는다.
+
+키는 SAFE_BROWSING_API_KEY, 대체 이름은 GOOGLE_SAFE_BROWSING_API_KEY이며 앞 이름이 우선이다. .env 자동 로드는 하지 않는다. 키는 고정 Google endpoint의 X-Goog-Api-Key 헤더에만 넣고 redirect를 거부한다. timeout은 10초, 자동 재시도는 없다. 키 누락·권한·429·통신·파싱 실패는 URL별 error, is_mock=false로 반환하며 원시 오류·키는 출력하지 않는다. Jev·Haiku 자체 인증·설정 오류의 PipelineError 계약은 유지한다.
+
+v5 실제 응답은 Protobuf이며 tools의 최소 proto·생성 파일·protobuf 런타임으로 파싱한다. JSON Content-Type도 지원한다. 잘못된 body·위협 목록·캐시 유효기간을 정상 미조회로 처리하지 않는다. 위험 유형은 detail에 표시한다. Google [공식 API](https://developers.google.com/safe-browsing/reference/rest/v5/urls/search)를 따른다.
+
+실제 성공 결과에는 tool.cache_expires_at(UNIX 초)을 추가한다. Google cacheDuration으로 계산해 키·URL별 프로세스 캐시(최대 1,024개)와 Supervisor state 캐시에 적용한다. 새 메시지에는 만료 결과·유효기간 없는 과거 live 결과·Mock 결과를 재사용하지 않는다. 완료한 ID는 만료 후 재전송만으로 다시 분석하지 않는다. 오류는 캐시하지 않으며 프로세스 캐시는 대화 원문을 보관하지 않는다.
+
+offline은 고정 목록 MockURLLookup으로 is_mock=true를 반환하고 만료 필드를 추가하지 않는다. live 실패에 offline을 대신하지 않는다. 미조회는 두 모드 모두 사이트 안전의 보장이 아니다.
+
+기존 backend bridge는 {url, judgment, reason, tool}에 messageId·senderId·seq를 붙여 url_analyses로 전달한다. tool은 JSON 객체이므로 만료 시각은 선택 필드다. 새 HTTP endpoint나 메시지 메타데이터 발급을 추가하지 않는다.
 
 ## 서버와 agent의 책임
 

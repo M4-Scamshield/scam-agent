@@ -2,7 +2,7 @@
 
 한국어 통화의 보이스피싱 여부를 판단하고 탐지 시 분석과 대응 안내를 제공하는 졸업프로젝트다. 목적과 합의된 MVP 범위는 [프로젝트 컨텍스트](docs/project-context.md)에 있다.
 
-현재 구조는 **Jev Supervisor → 통화 분석 / URL 분석**이다. Supervisor의 Jev는 새 입력을 라우팅한다. 통화 경로에서는 기존 Jev가 F1~F6을 감지하고 Claude Haiku가 맥락을 분석해 통화 상태(위험·주의·정상)와 점수를 만든다. URL 경로에서는 별도 Haiku 에이전트가 Mock URL 도구를 호출한다. 두 경로를 함께 실행할 수 있다. [Supervisor·채팅 계약](docs/design/supervisor-and-chat.md), [통화 계약](docs/design/state-and-graph.md), [작업·검증 기록](openspec/changes/jev-supervisor-url/work.md)을 따른다.
+현재 구조는 **Jev Supervisor → 통화 분석 / URL 분석**이다. Supervisor의 Jev는 새 입력을 라우팅한다. 통화 경로에서는 기존 Jev가 F1~F6을 감지하고 Claude Haiku가 맥락을 분석해 통화 상태(위험·주의·정상)와 점수를 만든다. URL 경로에서는 별도 Haiku 에이전트가 Google Safe Browsing URL 도구를 호출한다(offline은 Mock). 두 경로를 함께 실행할 수 있다. [Supervisor·채팅 계약](docs/design/supervisor-and-chat.md), [통화 계약](docs/design/state-and-graph.md), [작업·검증 기록](openspec/changes/jev-supervisor-url/work.md)을 따른다.
 
 ![컴파일된 Supervisor LangGraph](docs/architecture/supervisor-langgraph.png)
 
@@ -16,11 +16,11 @@ flowchart TD
     CALL --> DETECT[Jev: F1~F6 감지]
     DETECT --> ANALYSIS[analysis_agent: Haiku 맥락 분석]
     ANALYSIS --> SCORE[통화 상태·점수]
-    URL --> TOOL[check_url: Mock 함수]
+    URL --> TOOL[check_url: Google Safe Browsing]
     TOOL --> RESULT[위험 / 확인 불가 / 조회 오류]
 ```
 
-이 Mermaid는 역할을 풀어 쓴 설명이다. STT와 URL이 함께 오면 실제 상위 그래프는 통화 분석 후 URL 분석을 실행한다. 통화 경로는 상태가 없거나 F3·F5만 보류되면 Haiku를 건너뛴다. Mock에서 조회되지 않은 URL은 안전이 아니라 `unknown`이다.
+이 Mermaid는 역할을 풀어 쓴 설명이다. STT와 URL이 함께 오면 실제 상위 그래프는 통화 분석 후 URL 분석을 실행한다. 통화 경로는 상태가 없거나 F3·F5만 보류되면 Haiku를 건너뛴다. 위험 목록에서 조회되지 않은 URL은 안전이 아니라 `unknown`이다.
 
 ## 에이전트 파일 안내
 
@@ -29,11 +29,19 @@ flowchart TD
 | [supervisor.py](scamshield/agents/supervisor.py) | Jev의 call/url 판단을 받아 라우팅하고 채팅 ID별 처리 상태 관리 |
 | [call_agent.py](scamshield/agents/call_agent.py) | 기존 통화 그래프·상태 라우팅·점수 계산 |
 | [jev_agent.py](scamshield/agents/jev_agent.py) | Supervisor 질문 2개와 기존 F1~F6 감지용 Jev 호출 |
-| [analysis_agent.py](scamshield/agents/analysis_agent.py) | Haiku의 상태별 맥락 분석·대응·기존 F1/F3 Mock 도구 호출 |
+| [analysis_agent.py](scamshield/agents/analysis_agent.py) | Haiku의 상태별 맥락 분석·대응·F1/F3 조회 도구 호출 |
 | [url_agent.py](scamshield/agents/url_agent.py) | 채팅 URL 추출·정규화·Haiku URL Tool Calling |
 | [interfaces.py](scamshield/agents/interfaces.py) | 에이전트 Protocol·통화 offline 대역 |
 
-공통 데이터 구조는 [state.py](scamshield/state.py), Mock 도구는 [tools.py](scamshield/tools.py), Claude 전송은 [llm.py](scamshield/llm.py)에 둔다. 기존 BE의 `scamshield.graph.build_pipeline` import도 유지한다.
+공통 데이터 구조는 [state.py](scamshield/state.py), 조회 도구는 [tools 패키지](scamshield/tools/__init__.py), Claude 전송은 [llm.py](scamshield/llm.py)에 둔다. 기존 BE의 `scamshield.graph.build_pipeline` import도 유지한다.
+
+## URL 조회 도구
+
+도구 코드는 scamshield/tools/에 둔다. url.py는 실제 조회·캐시·URLLookup 어댑터, mock.py는 Mock, schemas.py는 모델 스키마, registry.py는 실행 레지스트리다. 기존 `from scamshield.tools import check_url`은 유지한다.
+
+실행 환경에 SAFE_BROWSING_API_KEY 또는 GOOGLE_SAFE_BROWSING_API_KEY를 설정한다(앞 이름 우선). .env는 자동 로드하지 않으므로 `uv run --locked --env-file .env python ...`으로 실행한다. offline URL 분석은 키와 무관하게 Mock이다.
+
+`check_url("https://example.com/")`은 Google v5 응답을 status·detail·is_mock·cache_expires_at으로 변환한다. 위험 목록 조회는 flagged, 미조회는 not_found, 입력·키·통신·응답 실패는 error다. 실패에 Mock을 대신하지 않는다. 기존 backend url_analyses 구조를 유지하고 선택적인 tool.cache_expires_at은 Google 캐시의 UNIX 만료 시각이다. [상세 계약](docs/design/supervisor-and-chat.md)을 따른다.
 
 ## 작업 시작
 
@@ -149,13 +157,13 @@ assert second.routes == ["call"]
 
 ## 현재 범위
 
-2AS의 Gemini 경로와 `voice_phishing` 질문을 뺐다. 기존 감지·보류·상태별 동시 판단·보정·점수 규칙을 유지한다. 통화 감지·상태 분석의 일시 오류와 출력/근거 오류는 최대 3회 추가 재시도한다. 인증·설정·요청 거부는 즉시 실패한다. SDK 자동 재시도와 offline 대체는 없다. 도구는 Mock이며 원문에서 확인한 조회 값과 flagged 근거를 보존한다.
+2AS의 Gemini 경로와 `voice_phishing` 질문을 뺐다. 기존 감지·보류·상태별 동시 판단·보정·점수 규칙을 유지한다. 통화 감지·상태 분석의 일시 오류와 출력/근거 오류는 최대 3회 추가 재시도한다. 인증·설정·요청 거부는 즉시 실패한다. SDK 자동 재시도와 offline 대체는 없다. URL 도구는 Google Safe Browsing을 사용하고 나머지 도구는 Mock이다. 원문에서 확인한 조회 값과 flagged 근거를 보존한다.
 
 CLI는 분석 중·재시도·분석 실패를 표시하며 실패가 있으면 종료 코드 1을 반환한다. 기존 위험 안내는 실패에도 유지한다. 실제 BE·프론트 진행 이벤트 연결은 후속이다. 누적 재시도로 기존 BE HTTP 55초 제한을 넘을 수 있으므로 연결 시 HTTP·작업 임대 시간을 함께 조정해야 한다. 상세 계약과 테스트 근거는 [State·Graph](docs/design/state-and-graph.md)와 [현재 work](openspec/changes/analysis-failure-handling/work.md)를 따른다.
 
-통화 상태 저장과 화자·상대 구분은 BE `agent-bridge`가 맡는다. CLI의 세 입력 제한은 데모 설정이다. 실제 tool API와 KorCCVi 평가는 후속 범위다.
+통화 상태 저장과 화자·상대 구분은 BE `agent-bridge`가 맡는다. CLI의 세 입력 제한은 데모 설정이다. URL 이외의 실제 tool API와 KorCCVi 평가는 후속 범위다.
 
-Supervisor와 채팅 ID 중복 제외, URL 전용 Mock Tool Calling을 추가했다. 기존 통화 API와 CLI 기본 동작은 유지하며 Supervisor는 별도 builder 또는 CLI 옵션으로 선택한다. BE의 새 API 연결·채팅 저장·요청 직렬화와 실제 Jev Supervisor·Haiku URL 연결 검증은 남아 있다. Mock URL 결과로 실제 사이트 안전성을 보장하지 않는다.
+Supervisor와 채팅 ID 중복 제외, URL 전용 Tool Calling을 추가했다. 기존 통화 API와 CLI 기본 동작은 유지하며 Supervisor는 별도 builder 또는 CLI 옵션으로 선택한다. 기존 BE 브리지의 URL 응답 호환은 확인했으며, 배포 환경의 키 주입·채팅 저장·요청 직렬화와 실제 Jev Supervisor·Haiku URL 연결은 별도 검증이다. URL 위험 목록 미조회는 실제 사이트 안전성을 보장하지 않는다. [Google 도구 작업 기록](openspec/changes/google-safe-browsing-url/work.md)을 참고한다.
 
 ## 코드 검증과 그래프 출력
 
