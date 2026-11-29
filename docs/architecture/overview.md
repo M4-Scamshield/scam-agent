@@ -39,6 +39,8 @@
 
 ## 검증
 
+agent `main` 변경 시 기존 BE Deploy를 호출하는 [Action](../../.github/workflows/deploy-backend.yml)을 추가했다. BE가 CI 이후 최신 agent `main`을 받아 배포한다. 토큰 설정·호출 범위는 [배포 계약](../design/deployment.md), 로컬 검증과 원격 미적용 범위는 [작업 기록](../../openspec/changes/agent-main-deploy/work.md)에 있다.
+
 2026-11-28 분석 실패 대응을 agent에 추가했다. 전체 대화에서 직접/보조 근거를 선택하고, 실패한 작업만 같은 문맥으로 최대 3회 추가 재시도한다. 진행 콜백·최종 실패·nullable 점수와 이전 위험 보존은 [통화 계약](../design/state-and-graph.md), 검증과 BE·프론트 미연결 범위는 [현재 work](../../openspec/changes/analysis-failure-handling/work.md)에 있다.
 
 API 없는 Graph·Jev HTTP·Haiku 요청·Mock tool·CLI 검사는 [tests](../../tests/test_graph.py)에 연결된 테스트 모음으로 확인한다. 실제 Jev·Haiku 연결과 KorCCVi 평가는 아직이며 결과는 [work](../../openspec/changes/jev-state-agents/work.md)에 구분해 남긴다.

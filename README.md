@@ -180,6 +180,12 @@ uv run --locked python -m scamshield.export_graph --supervisor --compact
 
 `--supervisor`는 기본으로 `call_agent` 내부까지 펼쳐 `supervisor-langgraph.mmd/png`에 저장한다. 상·하위 그래프에서 실제 노드와 조건부 간선을 가져와 시각화만 연결하며 실행 구조는 그대로다. `--compact`를 추가하면 내부를 접은 `supervisor-compact-langgraph.mmd/png`를 별도로 만든다.
 
+## BE 배포 연결
+
+[Deploy backend](.github/workflows/deploy-backend.yml)는 `main` push(PR 머지 포함) 시 BE `deploy.yml`을 `dev`, `all=true`로 호출한다. BE는 자체 CI 후 최신 agent `main`을 받아 API·signal·bridge를 다시 빌드한다. 수동 실행도 `main`에서 가능하다.
+
+최초 설정으로 이 저장소의 Actions Secret에 `BE_DEPLOY_TOKEN`을 등록해야 한다. 대상 `BE_ScamShield` 저장소에 **Actions: Read and write** 권한이 있는 fine-grained PAT를 사용한다. agent Action 성공은 요청 수락이며 실제 배포 결과는 BE Actions에서 확인한다. [상세 설정·재실행 안내](docs/design/deployment.md)를 따른다.
+
 ## 문서 검사
 
 Python 3.9 이상에서 추가 패키지 없이 실행한다.

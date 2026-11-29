@@ -1,0 +1,47 @@
+name: Deploy backend
+run-name: Deploy backend after agent update (${{ github.sha }})
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# The default token cannot dispatch a workflow in another repository.
+permissions: {}
+
+concurrency:
+  group: dispatch-backend-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'M4-Scamshield/scam-agent' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Request BE deployment
+        env:
+          GH_TOKEN: ${{ secrets.BE_DEPLOY_TOKEN }}
+          GH_HOST: github.com
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Set BE_DEPLOY_TOKEN in scam-agent Actions secrets with Actions: write access to M4-Scamshield/BE_ScamShield."
+            exit 1
+          fi
+
+          # dev is required by BE's production runner guard. all=true also
+          # rebuilds bridge when retrying a previously failed deployment.
+          gh api --method POST \
+            repos/M4-Scamshield/BE_ScamShield/actions/workflows/deploy.yml/dispatches \
+            -H 'Accept: application/vnd.github+json' \
+            --input - <<'JSON'
+          {"ref":"dev","inputs":{"all":true}}
+          JSON
+
+          {
+            echo 'BE deployment requested: deploy.yml on dev (all=true).'
+            echo 'Check deployment results: https://github.com/M4-Scamshield/BE_ScamShield/actions/workflows/deploy.yml'
+            echo 'This job confirms dispatch acceptance; BE CI, build and health checks run separately.'
+          } >> "$GITHUB_STEP_SUMMARY"

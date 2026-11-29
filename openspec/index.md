@@ -20,6 +20,18 @@
 
 공통 설계의 기준은 `docs/design/`, 현재 구현 설명은 `docs/architecture/`에 둔다. change 문서는 해당 변경의 요구와 적용 방법·진행을 담고 상위 문서로 연결한다. 변경이 반영되면 관련 기준 문서를 갱신하고, 본문의 관련 문서 항목에서 해당 change와 검증 기록으로 연결한다.
 
+## agent main 변경 후 BE 배포 — 진행 중(구현·로컬 검증·Secret 등록 확인, main 반영·운영 검증 남음)
+
+검토·인계: [초안 PR #20](https://github.com/M4-Scamshield/scam-agent/pull/20), head `chore/agent-main-deploy`, base `main`.
+
+2026-11-29 `main` push·수동 실행으로 기존 BE `deploy.yml`을 `dev`, `all=true`로 호출하는 Action을 추가했다. Actions 문법·dispatch 성공/실패와 변경 범위 문서 검사를 통과했다. 사용자 키 등록 후 `BE_DEPLOY_TOKEN` Secret 이름을 확인했다. `main` 반영과 토큰의 실제 권한·배포 검증은 남아 있다. [배포 계약](../docs/design/deployment.md)을 따른다.
+
+- [proposal](changes/agent-main-deploy/proposal.md): 문제·목표·범위.
+- [spec](changes/agent-main-deploy/spec.md): 트리거·호출·실패 요구.
+- [design](changes/agent-main-deploy/design.md): 기존 BE 계약 재사용과 적용 방법.
+- [tasks](changes/agent-main-deploy/tasks.md): 완료 범위·원격 후속.
+- [work](changes/agent-main-deploy/work.md): 검증·설정 상태·다음 행동.
+
 ## Google Safe Browsing URL 도구 — 완료(실제 Google·agent·bridge 호환 검증)
 
 검토·인계: [PR #19](https://github.com/M4-Scamshield/scam-agent/pull/19), head `feat/google-safe-browsing-url`, base `main`.
