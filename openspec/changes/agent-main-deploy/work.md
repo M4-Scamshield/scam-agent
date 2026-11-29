@@ -23,4 +23,6 @@ mock 실행의 첫 시도에서는 Windows Git Bash가 `/dev/stdout` 요약 경�
 
 로컬 구현·검증을 완료했다. 후속 사용자 메시지로 키 등록을 전달받고 `gh secret list --repo M4-Scamshield/scam-agent`에서 `BE_DEPLOY_TOKEN`(갱신 시각 `2026-11-29T08:28:24Z`) 등록을 확인했다. 값은 조회하지 않았고 실제 호출 권한은 미검증이다. 원격 workflows 목록에는 아직 workflow가 없다.
 
-이번 변경만 `chore/agent-main-deploy` 브랜치로 분리해 PR로 인계한다. `main` 반영 후 agent Action의 dispatch 수락과 BE Deploy의 CI·빌드·상태 확인까지 확인한다. 운영 배포를 요청하지 않았으므로 실제 배포 성공으로 취급하지 않는다. [tasks](tasks.md)에서 진행 상태를 이어간다.
+이번 변경 11개 파일만 `chore/agent-main-deploy` 브랜치의 `a9a0670`에 커밋해 push하고 [초안 PR #20](https://github.com/M4-Scamshield/scam-agent/pull/20)을 생성했다(base `main`). Secret 확인 후 PR 대상 문서 검사도 71문서·877링크로 통과했다. 기존 별도 변경은 커밋에 포함하지 않았다. merge는 실행하지 않았다.
+
+PR 검토·`main` 반영 후 agent Action의 dispatch 수락과 BE Deploy의 CI·빌드·상태 확인까지 확인한다. 운영 배포를 요청하지 않았으므로 실제 배포 성공으로 취급하지 않는다. [tasks](tasks.md)에서 진행 상태를 이어간다.

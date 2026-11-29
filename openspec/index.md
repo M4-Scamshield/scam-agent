@@ -22,6 +22,8 @@
 
 ## agent main 변경 후 BE 배포 — 진행 중(구현·로컬 검증·Secret 등록 확인, main 반영·운영 검증 남음)
 
+검토·인계: [초안 PR #20](https://github.com/M4-Scamshield/scam-agent/pull/20), head `chore/agent-main-deploy`, base `main`.
+
 2026-11-29 `main` push·수동 실행으로 기존 BE `deploy.yml`을 `dev`, `all=true`로 호출하는 Action을 추가했다. Actions 문법·dispatch 성공/실패와 변경 범위 문서 검사를 통과했다. 사용자 키 등록 후 `BE_DEPLOY_TOKEN` Secret 이름을 확인했다. `main` 반영과 토큰의 실제 권한·배포 검증은 남아 있다. [배포 계약](../docs/design/deployment.md)을 따른다.
 
 - [proposal](changes/agent-main-deploy/proposal.md): 문제·목표·범위.
