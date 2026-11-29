@@ -7,6 +7,7 @@
 | [State·Graph 계약](state-and-graph.md) | 전체 문맥 판단·원래 seq·선택 근거, 분석 재시도·진행·실패, `analyze` 입출력·점수 |
 | [입력과 실행 흐름](mvp-flow.md) | 요청 하나의 흐름과 CLI·offline 실행 |
 | [Jev Supervisor·채팅·URL 계약](supervisor-and-chat.md) | 상위 라우팅, 메시지 ID·경로별 처리 상태, Google Safe Browsing URL Tool Calling, 서버 저장 책임 |
+| [agent 변경과 BE 배포 연결](deployment.md) | main push·수동 배포 요청, BE workflow 계약, 토큰 설정과 운영 확인 |
 
 2026-11-22 [jev-state-agents](../../openspec/changes/jev-state-agents/work.md) 구현으로 2AS(2026-10-23, [2AS change](../../openspec/changes/jev-gemini-two-agent/work.md))를 대체했다. 현재 [아키텍처](../architecture/overview.md)와 jev-state-agents change를 기준으로 이어간다. 이전 Verify/입력 제안을 새 구조에 채택한 것으로 취급하지 않는다.
 
