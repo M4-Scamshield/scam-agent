@@ -22,6 +22,8 @@
 
 ## Google Safe Browsing URL 도구 — 완료(실제 Google·agent·bridge 호환 검증)
 
+검토·인계: [PR #19](https://github.com/M4-Scamshield/scam-agent/pull/19), head `feat/google-safe-browsing-url`, base `main`.
+
 2026-11-29 요청으로 check_url을 Google v5 실제 조회로 전환하고 tools 패키지에 구현·스키마·실행·Mock을 분리한다. 기존 backend URL 응답·offline을 유지하며 캐시 만료를 반영한다. 실제 키로 일반·위험 테스트 URL 및 기존 bridge JSON 응답을 확인했다. 관리 파일+이번 변경의 임시 사본에서 전체 205개·문서 검사를 통과했고 기존 backend bridge 테스트 29개도 통과했다. 이후 사용자 요청으로 기존 미추적 리딩방 실험 자료와 실패 테스트를 삭제했다. 초기 실패·정리 범위와 별도 로컬 연동 문서 미등록 5건은 work에 구분한다. 게시 브랜치는 feat/google-safe-browsing-url이다.
 
 - [proposal](changes/google-safe-browsing-url/proposal.md): 요청·목표·범위.

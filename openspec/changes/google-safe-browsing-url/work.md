@@ -46,3 +46,7 @@ uv run이 .python-version의 3.12로 기존 3.14 환경을 교체하려다 접�
 게시 브랜치는 feat/google-safe-browsing-url, 대상 원격은 origin이다. URL 도구 코드·회귀 테스트·기준 문서·이번 change·잠금 의존성만 커밋한다. .env의 키 값과 기존 연동·실험 변경은 제외한다.
 
 정리 후 현재 작업 트리에서 `python -X utf8 -m pytest -q` 전체 205개가 66.00초에 통과했다. `git checkout-index`로 만든 실제 커밋 대상 사본도 문서 65개·링크 845개 검사를 통과했다. `git diff --cached --check`를 통과했고, main과 origin/main은 같은 커밋에서 이번 브랜치를 시작했다.
+
+## PR 게시와 인계
+
+구현 커밋 `3279ee5`를 origin/feat/google-safe-browsing-url에 푸시했고, 사용자 요청으로 main 대상 [PR #19](https://github.com/M4-Scamshield/scam-agent/pull/19)를 생성했다. 저장소 PR 템플릿에 변경 결과·리뷰 순서·요구별 근거·실제/대역 검증·환경변수와 배포 후속을 작성했다. 이 게시 기록은 별도 문서 커밋으로 같은 PR에 반영한다. 다음 검토는 tools/url.py → URL agent·Supervisor → 테스트·공통 계약 순서로 진행한다. merge는 후속이다.
