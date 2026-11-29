@@ -1,6 +1,6 @@
 from typing import Annotated, Callable, Literal, NotRequired, TypedDict
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer
 
 StateCode = Literal["F1", "F2", "F3", "F4", "F5", "F6"]
 LineNumber = Annotated[int, Field(gt=0, strict=True)]
@@ -166,6 +166,14 @@ class URLToolResult(BaseModel):
     status: Literal["flagged", "not_found", "error"]
     detail: str = Field(min_length=1)
     is_mock: bool
+    cache_expires_at: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler):
+        data = handler(self)
+        if self.cache_expires_at is None:
+            data.pop("cache_expires_at", None)
+        return data
 
 
 class URLAnalysis(BaseModel):

@@ -6,6 +6,7 @@ import json
 import logging
 from math import isfinite
 from threading import Lock
+import time
 
 from langgraph.graph import END, START, StateGraph
 from pydantic import TypeAdapter, ValidationError
@@ -69,6 +70,14 @@ def build_supervisor_graph(call_pipeline: CallPipeline, supervisor: Supervisor, 
                 raise ValueError("new input seq must be unique")
         except (KeyError, TypeError, ValueError, ValidationError) as exc:
             raise PipelineError("input", "INVALID_INPUT", "입력·state 형식 또는 채팅 ID·seq가 잘못되었습니다.") from exc
+        # 만료된 실제 조회와 이전 live state의 Mock은 새 채팅에서 재사용하지 않는다.
+        live = not (getattr(url_analyst, "is_mock", False) is True)
+        memory["url_cache"] = {
+            url: item for url, item in memory["url_cache"].items()
+            if (not live or not item["tool"]["is_mock"])
+            and (item["tool"].get("cache_expires_at", float("inf")) > time.time())
+            and (item["tool"]["is_mock"] or "cache_expires_at" in item["tool"])
+        }
         chat_urls = {
             message["id"]: extract_urls(message["text"])
             for message in chat if not memory["chat_receipts"][message["id"]]["urls_done"]
@@ -136,7 +145,7 @@ def build_supervisor_graph(call_pipeline: CallPipeline, supervisor: Supervisor, 
             except PipelineError:
                 raise
             except Exception:
-                result = URLAnalysis.model_validate(failed_lookup(url))
+                result = URLAnalysis.model_validate(failed_lookup(url, is_mock=(getattr(url_analyst, "is_mock", False) is True)))
             item = result.model_dump()
             analyses.append(item)
             if result.judgment != "error":

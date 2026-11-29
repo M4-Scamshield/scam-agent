@@ -7,7 +7,7 @@ import pytest
 
 from scamshield.agents.analysis_agent import SYSTEM, AnalystError, HaikuAnalyst, build_user
 from scamshield.state import PipelineError
-from scamshield.tools import check_account, check_app, check_phone, check_url, run_tool
+from scamshield.tools import check_account, check_app, check_phone, mock_check_url, run_tool
 
 ANSWER = {
     "judgment": "uncertain",
@@ -212,10 +212,10 @@ def test_mock_tools_distinguish_flagged_not_found_and_error():
     assert check_account("111-222-333-34444")["status"] == "flagged"
     assert check_account("123-456-789012")["status"] == "not_found"
     assert check_account("12")["status"] == "error"
-    assert check_url("https://safe-account-check.example/login")["status"] == "flagged"
-    assert check_url("http://10.0.0.1/app")["status"] == "flagged"
-    assert check_url("www.example.com")["status"] == "not_found"
-    assert check_url("")["status"] == "error"
+    assert mock_check_url("https://safe-account-check.example/login")["status"] == "flagged"
+    assert mock_check_url("http://10.0.0.1/app")["status"] == "flagged"
+    assert mock_check_url("www.example.com")["status"] == "not_found"
+    assert mock_check_url("")["status"] == "error"
     app = check_app("Team Viewer")
     assert app["status"] == "flagged" and app["remote_control"] is True
     assert check_app("메모장")["status"] == "not_found"

@@ -1,5 +1,7 @@
 # 적용 설계
 
+2026-11-29 후속: 당시 Mock 범위는 [Google Safe Browsing 전환](../google-safe-browsing-url/proposal.md)에서 확장한다. 아래는 최초 변경 기록이다.
+
 ## 기존 구조와 변경
 
 기존 CallPipeline은 자체 상태 저장 없이 입력 state를 읽고 결과 state를 돌려준다. 이를 `agents/call_agent.py`로 이동하고, 상위 `agents/supervisor.py`에서 필요할 때 호출한다. 공통 계약은 [Supervisor·채팅 설계](../../../docs/design/supervisor-and-chat.md)에 둔다. 기존 통화 알고리즘과 점수는 [State·Graph](../../../docs/design/state-and-graph.md)를 유지한다.

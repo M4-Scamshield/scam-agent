@@ -1,4 +1,4 @@
-"""상태별 맥락 분석 에이전트(Claude Haiku). F1·F3은 Mock tool을 한 번 왕복한다."""
+"""상태별 맥락 분석 에이전트(Claude Haiku). F1·F3은 조회 도구를 한 번 왕복한다."""
 
 import json
 import re

@@ -30,7 +30,7 @@ def analyst(*responses):
         return SimpleNamespace(content=response)
 
     queue = list(responses)
-    lookup = Mock(wraps=MockURLLookup())
+    lookup = Mock(wraps=MockURLLookup(), is_mock=True)
     agent = HaikuURLAnalyst("unused", client=SimpleNamespace(messages=SimpleNamespace(create=create)), lookup=lookup)
     return agent, lookup, calls
 
