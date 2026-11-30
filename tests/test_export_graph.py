@@ -14,9 +14,9 @@ def test_expanded_diagram_shows_analysis_and_preserves_both_skip_paths():
         ("supervisor", "call_agent:update_context", "call", True),
         ("call_agent:detect_states", "call_agent:judge_states", "judge", True),
         ("call_agent:detect_states", "call_agent:finalize", "skip", True),
-        ("call_agent:finalize", "url_agent", "url", True),
+        ("call_agent:finalize", "lookup_agent", "lookup", True),
         ("call_agent:finalize", "finalize", "done", True),
-        ("supervisor", "url_agent", "url", True),
+        ("supervisor", "lookup_agent", "lookup", True),
         ("supervisor", "finalize", "done", True),
     } <= edges(diagram)
     assert all(edge.source in diagram.nodes and edge.target in diagram.nodes for edge in diagram.edges)

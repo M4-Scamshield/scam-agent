@@ -18,14 +18,18 @@ class Analyst(Protocol):
 
 
 class Supervisor(Protocol):
-    def route_input(self, transcript: list[str], chat: list[dict], pending_urls: list[str]) -> dict:
-        """Return call/url Yes/No decisions for unprocessed input only."""
+    def route_input(self, transcript: list[str], chat: list[dict], pending_lookups: list[dict]) -> dict:
+        """Return call/lookup Yes/No decisions for unprocessed input only."""
         ...
 
 
 class URLAnalyst(Protocol):
     def analyze_url(self, url: str) -> dict:
         """Return URLAnalysis; errors must remain retryable."""
+        ...
+
+    def analyze_number(self, kind: str, value: str) -> dict:
+        """Return LookupAnalysis for an account or phone number; errors must remain retryable."""
         ...
 
 

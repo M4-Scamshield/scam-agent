@@ -190,7 +190,7 @@ def test_supervisor_cache_obeys_provider_expiry_and_backend_shape(service, monke
     assert second.routes == [] and opener.open.call_count == 1
     now[0] += 10
     third = analyze("m3", 3, second.state)
-    assert third.routes == ["url"] and opener.open.call_count == 2
+    assert third.routes == ["lookup"] and opener.open.call_count == 2
     assert saved == first.state  # 입력 state는 수정하지 않는다.
     # 이미 완료한 ID는 캐시 만료 후에도 메시지 재전송으로만 다시 실행하지 않는다.
     now[0] += 20
@@ -206,5 +206,5 @@ def test_live_lookup_does_not_reuse_offline_mock_cache(service, monkeypatch):
     opener.open.return_value = response({"cacheDuration": "10s"})
     live = SupervisorPipeline(build_pipeline(offline=True), OfflineSupervisor(), OfflineURLAnalyst(SafeBrowsingURLLookup()))
     result = live.analyze([], [], old.state, 1, chat=[ChatMessage(id="new", seq=2, text=URL)])
-    assert result.routes == ["url"] and not result.url_analyses[0].tool.is_mock
+    assert result.routes == ["lookup"] and not result.url_analyses[0].tool.is_mock
     opener.open.assert_called_once()

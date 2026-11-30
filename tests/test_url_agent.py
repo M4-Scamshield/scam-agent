@@ -103,3 +103,43 @@ def test_auth_error_is_not_hidden_as_unknown():
     agent, _, _ = analyst(PipelineError("llm", "AUTH_FAILED", "인증 오류"))
     with pytest.raises(PipelineError):
         agent.analyze_url(URL)
+
+
+from scamshield.agents.url_agent import extract_numbers, has_non_lookup_text
+
+ACCOUNT, PHONE = "11122233334444", "01000001111"
+
+
+def test_extract_numbers_prefers_phone_and_skips_amounts_and_url_digits():
+    text = f"010-0000-1111로 전화하고 111-222-3333-4444에 300000원, 15000000원 보내. 대표 1588-1234 https://example.com/01012345678"
+    assert extract_numbers(text) == [
+        {"type": "phone", "value": PHONE}, {"type": "account", "value": ACCOUNT}, {"type": "phone", "value": "15881234"},
+    ]
+    assert extract_numbers(f"{ACCOUNT} {ACCOUNT} 2026-11-30 1332") == [{"type": "account", "value": ACCOUNT}]
+    assert not has_non_lookup_text(f"{ACCOUNT}, https://example.com/") and has_non_lookup_text(f"이 계좌 괜찮아? {ACCOUNT}")
+
+
+def number_tool(name, args, use_id="tool-1"):
+    return SimpleNamespace(type="tool_use", name=name, input=args, id=use_id)
+
+
+def test_number_lookup_forces_matching_tool_and_mock_decides():
+    agent, _, calls = analyst([number_tool("check_account", {"account_number": "111-222-3333-4444"})], [text('{"judgment":"safe"}')])
+    result = agent.analyze_number("account", ACCOUNT)
+    assert result["judgment"] == "risky" and result["type"] == "account" and result["tool"]["is_mock"]
+    assert calls[0]["tool_choice"] == {"type": "tool", "name": "check_account"} and len(calls) == 2
+    agent, _, _ = analyst([number_tool("check_phone", {"phone_number": PHONE, "claimed_institution": "금융감독원"})], [text()])
+    assert agent.analyze_number("phone", PHONE)["judgment"] == "risky"
+    agent, _, _ = analyst([number_tool("check_phone", {"phone_number": "010-1234-5678"})], [text()])
+    assert agent.analyze_number("phone", "01012345678")["judgment"] == "unknown"
+
+
+@pytest.mark.parametrize("blocks", [
+    [text("안전합니다")],
+    [number_tool("check_account", {"account_number": "99988877776666"})],
+    [number_tool("check_phone", {"phone_number": ACCOUNT})],
+    [number_tool("check_account", {"account_number": ACCOUNT, "extra": "x"})],
+])
+def test_number_lookup_rejects_missing_or_unrequested_calls(blocks):
+    agent, _, _ = analyst(blocks, [text()])
+    assert agent.analyze_number("account", ACCOUNT)["judgment"] == "error"

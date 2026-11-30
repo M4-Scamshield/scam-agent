@@ -183,6 +183,14 @@ class URLAnalysis(BaseModel):
     tool: URLToolResult
 
 
+class LookupAnalysis(BaseModel):
+    type: Literal["account", "phone"]
+    value: str
+    judgment: Literal["risky", "unknown", "error"]
+    reason: str
+    tool: URLToolResult
+
+
 class ChatReceipt(BaseModel):
     fingerprint: str
     call_done: bool = False
@@ -195,13 +203,16 @@ class SupervisorMemory(BaseModel):
     call_state: AgentMemory = Field(default_factory=AgentMemory)
     chat_receipts: dict[str, ChatReceipt] = Field(default_factory=dict)
     url_cache: dict[str, URLAnalysis] = Field(default_factory=dict)
+    # 계좌·전화번호 Mock 조회 결과. 키는 "type:value"다.
+    lookup_cache: dict[str, LookupAnalysis] = Field(default_factory=dict)
 
 
 class SupervisorOutcome(BaseModel):
-    # 기존 통화 점수와 URL 조회 판정은 별도로 반환한다.
+    # 기존 통화 점수와 URL·번호 조회 판정은 별도로 반환한다.
     call: AnalysisOutcome | None
     url_analyses: list[URLAnalysis]
-    routes: list[Literal["call", "url"]]
+    lookup_analyses: list[LookupAnalysis] = []
+    routes: list[Literal["call", "lookup"]]
     # 서버가 history에 추가할, 실제 통화 분석에 전달된 새 줄(STT와 일반 채팅).
     appended_lines: list[NewLine]
     state: dict
@@ -220,12 +231,13 @@ class SupervisorInput(TypedDict):
 
 class SupervisorState(SupervisorInput, total=False):
     call_chat: list[dict]
-    pending_urls: list[str]
-    chat_urls: dict[str, list[str]]
+    pending_lookups: list[dict]
+    chat_lookups: dict[str, list[dict]]
     decisions: dict
     routes: list[str]
     call: dict | None
     url_analyses: list[dict]
+    lookup_analyses: list[dict]
     appended_lines: list[dict]
     outcome: dict
 

@@ -20,6 +20,18 @@
 
 공통 설계의 기준은 `docs/design/`, 현재 구현 설명은 `docs/architecture/`에 둔다. change 문서는 해당 변경의 요구와 적용 방법·진행을 담고 상위 문서로 연결한다. 변경이 반영되면 관련 기준 문서를 갱신하고, 본문의 관련 문서 항목에서 해당 change와 검증 기록으로 연결한다.
 
+## 채팅 URL·계좌·전화번호 조회 에이전트 — 진행 중(구현·실제 Jev·Haiku 확인 완료, BE·FE 후속)
+
+이슈 [#21](https://github.com/M4-Scamshield/scam-agent/issues/21), 브랜치 `feat/chat-lookup-agent`.
+
+2026-11-30 사용자 요청으로 채팅 URL 전용 Haiku Tool Calling 에이전트를 계좌·전화번호까지 조회하도록 넓힌다. 번호는 사기 목록 Mock, 결과는 새 `lookup_analyses`로 반환하며 통화 점수에 반영하지 않는다. BE·FE 표시는 후속이다.
+
+- [proposal](changes/chat-lookup-agent/proposal.md): 문제·범위·사용자 결정.
+- [spec](changes/chat-lookup-agent/spec.md): 추출·조회·응답 요구.
+- [design](changes/chat-lookup-agent/design.md): 파일별 변경과 데이터 흐름.
+- [tasks](changes/chat-lookup-agent/tasks.md): 진행 상태.
+- [work](changes/chat-lookup-agent/work.md): 결정·검증·다음 행동.
+
 ## agent main 변경 후 BE 배포 — 진행 중(구현·로컬 검증·Secret 등록 확인, main 반영·운영 검증 남음)
 
 검토·인계: [초안 PR #20](https://github.com/M4-Scamshield/scam-agent/pull/20), head `chore/agent-main-deploy`, base `main`.

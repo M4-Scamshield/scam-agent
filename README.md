@@ -2,7 +2,7 @@
 
 한국어 통화의 보이스피싱 여부를 판단하고 탐지 시 분석과 대응 안내를 제공하는 졸업프로젝트다. 목적과 합의된 MVP 범위는 [프로젝트 컨텍스트](docs/project-context.md)에 있다.
 
-현재 구조는 **Jev Supervisor → 통화 분석 / URL 분석**이다. Supervisor의 Jev는 새 입력을 라우팅한다. 통화 경로에서는 기존 Jev가 F1~F6을 감지하고 Claude Haiku가 맥락을 분석해 통화 상태(위험·주의·정상)와 점수를 만든다. URL 경로에서는 별도 Haiku 에이전트가 Google Safe Browsing URL 도구를 호출한다(offline은 Mock). 두 경로를 함께 실행할 수 있다. [Supervisor·채팅 계약](docs/design/supervisor-and-chat.md), [통화 계약](docs/design/state-and-graph.md), [작업·검증 기록](openspec/changes/jev-supervisor-url/work.md)을 따른다.
+현재 구조는 **Jev Supervisor → 통화 분석 / URL 분석**이다. Supervisor의 Jev는 새 입력을 라우팅한다. 통화 경로에서는 기존 Jev가 F1~F6을 감지하고 Claude Haiku가 맥락을 분석해 통화 상태(위험·주의·정상)와 점수를 만든다. 조회 경로에서는 별도 Haiku 에이전트가 채팅의 URL은 Google Safe Browsing 도구로(offline은 Mock), 계좌·전화번호는 사기 목록 Mock 도구로 조회한다. 두 경로를 함께 실행할 수 있다. [Supervisor·채팅 계약](docs/design/supervisor-and-chat.md), [통화 계약](docs/design/state-and-graph.md), [작업·검증 기록](openspec/changes/jev-supervisor-url/work.md)을 따른다.
 
 ![컴파일된 Supervisor LangGraph](docs/architecture/supervisor-langgraph.png)
 
@@ -12,15 +12,15 @@
 flowchart TD
     INPUT[새 STT / 새 채팅] --> SUP[Supervisor: Jev 라우팅]
     SUP -->|STT·일반 채팅| CALL[call_agent: 통화 분석]
-    SUP -->|새 URL| URL[url_agent: URL 분석]
+    SUP -->|새 URL·번호| URL[lookup_agent: URL·번호 조회]
     CALL --> DETECT[Jev: F1~F6 감지]
     DETECT --> ANALYSIS[analysis_agent: Haiku 맥락 분석]
     ANALYSIS --> SCORE[통화 상태·점수]
-    URL --> TOOL[check_url: Google Safe Browsing]
+    URL --> TOOL[check_url: Google Safe Browsing<br/>check_account·check_phone: Mock]
     TOOL --> RESULT[위험 / 확인 불가 / 조회 오류]
 ```
 
-이 Mermaid는 역할을 풀어 쓴 설명이다. STT와 URL이 함께 오면 실제 상위 그래프는 통화 분석 후 URL 분석을 실행한다. 통화 경로는 상태가 없거나 F3·F5만 보류되면 Haiku를 건너뛴다. 위험 목록에서 조회되지 않은 URL은 안전이 아니라 `unknown`이다.
+이 Mermaid는 역할을 풀어 쓴 설명이다. STT와 URL·번호가 함께 오면 실제 상위 그래프는 통화 분석 후 조회를 실행한다. 통화 경로는 상태가 없거나 F3·F5만 보류되면 Haiku를 건너뛴다. 위험 목록에서 조회되지 않은 URL은 안전이 아니라 `unknown`이다.
 
 ## 에이전트 파일 안내
 
@@ -30,7 +30,7 @@ flowchart TD
 | [call_agent.py](scamshield/agents/call_agent.py) | 기존 통화 그래프·상태 라우팅·점수 계산 |
 | [jev_agent.py](scamshield/agents/jev_agent.py) | Supervisor 질문 2개와 기존 F1~F6 감지용 Jev 호출 |
 | [analysis_agent.py](scamshield/agents/analysis_agent.py) | Haiku의 상태별 맥락 분석·대응·F1/F3 조회 도구 호출 |
-| [url_agent.py](scamshield/agents/url_agent.py) | 채팅 URL 추출·정규화·Haiku URL Tool Calling |
+| [url_agent.py](scamshield/agents/url_agent.py) | 채팅 URL·계좌·전화번호 추출과 Haiku 조회 Tool Calling |
 | [interfaces.py](scamshield/agents/interfaces.py) | 에이전트 Protocol·통화 offline 대역 |
 
 공통 데이터 구조는 [state.py](scamshield/state.py), 조회 도구는 [tools 패키지](scamshield/tools/__init__.py), Claude 전송은 [llm.py](scamshield/llm.py)에 둔다. 기존 BE의 `scamshield.graph.build_pipeline` import도 유지한다.
@@ -151,7 +151,7 @@ second = pipeline.analyze(
 assert second.routes == ["call"]
 ```
 
-채팅 원문을 삭제할 필요는 없다. 서버가 안정적인 `id`, STT·채팅 공통 `seq`, 최신 응답 state를 보관한다. state의 `chat_receipts`가 경로별 완료 여부를, `url_cache`가 통화 내 조회 결과를 가진다. 실패 URL은 다음 전달 때 재시도하고 성공한 URL은 재사용한다. 응답은 통화 결과 `call`과 `url_analyses`를 별도로 제공한다. 서버는 `appended_lines`의 history 추가와 state 갱신을 함께 저장하고 같은 방의 동시 요청을 직렬화해야 한다. 자세한 책임·재시도 한계는 [계약](docs/design/supervisor-and-chat.md)에 있다.
+채팅 원문을 삭제할 필요는 없다. 서버가 안정적인 `id`, STT·채팅 공통 `seq`, 최신 응답 state를 보관한다. state의 `chat_receipts`가 경로별 완료 여부를, `url_cache`가 통화 내 조회 결과를 가진다. 실패 URL은 다음 전달 때 재시도하고 성공한 URL은 재사용한다. 응답은 통화 결과 `call`과 `url_analyses`·`lookup_analyses`를 별도로 제공한다. 서버는 `appended_lines`의 history 추가와 state 갱신을 함께 저장하고 같은 방의 동시 요청을 직렬화해야 한다. 자세한 책임·재시도 한계는 [계약](docs/design/supervisor-and-chat.md)에 있다.
 
 캐시 권한 문제가 있으면 `uv --cache-dir .venv/uv-cache run ...`으로 실행한다. Windows에서 uv가 PATH에 없고 로컬 가상환경에 설치되어 있다면 `.venv\Scripts\python.exe -m uv`를 사용할 수 있다. 한글 출력은 `python -X utf8 -m scamshield ...`로 실행할 수 있다.
 

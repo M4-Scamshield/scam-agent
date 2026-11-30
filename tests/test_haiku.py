@@ -233,3 +233,11 @@ def test_rejected_request_raises_instead_of_silently_skipping(cls, code):
     with pytest.raises(PipelineError) as error:
         haiku.judge(request("F6"))
     assert error.value.code == "REQUEST_REJECTED"
+
+
+def test_fraud_phone_list_is_checked_before_official_numbers():
+    assert check_phone("010-0000-1111")["status"] == "flagged"
+    assert check_phone("070-0000-1234", "금융감독원")["detail"].startswith("사기 신고")
+    assert check_account("302-0000-012345")["status"] == "flagged"
+    assert check_phone("02-123-4567")["detail"].startswith("사기 신고 이력이 조회되지")
+    assert "금융감독원 대표번호와 일치" in check_phone("1332", "금융감독원")["detail"]
