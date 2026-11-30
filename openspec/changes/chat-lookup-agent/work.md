@@ -26,6 +26,10 @@ Codex CLI(`gpt-6-luna`, read-only)로 리뷰했다. 기본 설정 모델 `gpt-6.
 
 실제 확인에서 채팅 전화번호의 not_found 안내가 F3용 문구("대표번호 목록과 비교할 수 없거나 일치합니다")로 나와 어색했다. 사용자 요청으로 기관이 없으면 "사기 신고 이력이 조회되지 않았습니다", 대표번호와 일치하면 "사기 신고 이력이 없고 {기관} 대표번호와 일치합니다"로 나눴다. 판정(status)은 바꾸지 않았다.
 
+## 2026-11-30 커밋·PR
+
+사용자 요청으로 `6e08623`을 커밋해 push하고 [PR #22](https://github.com/M4-Scamshield/scam-agent/pull/22)(Closes #21)를 만들었다. PR 전에 인접 BE 브리지 테스트를 `AGENT_DIR`로 이 브랜치에 연결해 15개 통과를 확인했다(main 기준도 15개 통과).
+
 ## 검증
 
 | 명령 또는 확인 | 결과 | 근거·한계 |
@@ -40,6 +44,6 @@ Codex CLI(`gpt-6-luna`, read-only)로 리뷰했다. 기본 설정 모델 `gpt-6.
 
 ## 남은 사항과 다음 행동
 
-BE 브리지와 FE가 `lookup_analyses`를 읽어 표시하도록 별도 저장소에서 후속 작업한다. 커밋·PR은 사용자 요청 시 진행한다.
+BE 브리지와 FE가 `lookup_analyses`를 읽어 표시하도록 별도 저장소에서 후속 작업한다. PR #22 리뷰·병합 후 change 상태를 완료로 바꾼다.
 
 [tasks](tasks.md), [spec](spec.md)
