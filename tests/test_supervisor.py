@@ -30,7 +30,7 @@ def pipeline():
 def test_url_only_does_not_invoke_call_agent():
     agent, detector, router, urls = pipeline()
     result = agent.analyze([], [], None, 0, chat=[message()])
-    assert result.routes == ["url"] and result.call is None and result.appended_lines == []
+    assert result.routes == ["lookup"] and result.call is None and result.appended_lines == []
     assert result.url_analyses[0].judgment == "risky" and result.url_analyses[0].tool.is_mock
     detector.detect_states.assert_not_called()
     urls.analyze_url.assert_called_once_with(FLAGGED)
@@ -99,13 +99,13 @@ def test_partial_url_failure_retries_only_failure_without_repeating_call_work():
     urls.analyze_url.side_effect = analyze
     chat = [message(f"지금 송금하세요. {FLAGGED} {UNKNOWN}", seq=2)]
     first = agent.analyze([], [NewLine(seq=1, text="[p1] 비밀번호를 알려 주세요.")], None, 0, chat=chat)
-    assert first.routes == ["call", "url"] and first.call.status == "위험"
+    assert first.routes == ["call", "lookup"] and first.call.status == "위험"
     receipt = first.state["chat_receipts"]["chat-1"]
     assert receipt["call_done"] and not receipt["urls_done"]
     assert UNKNOWN not in first.state["url_cache"] and FLAGGED in first.state["url_cache"]
     saved = deepcopy(first.state)
     second = agent.analyze([line.text for line in first.appended_lines], [], first.state, 1, chat=chat)
-    assert second.routes == ["url"] and second.call is None
+    assert second.routes == ["lookup"] and second.call is None
     assert second.state["chat_receipts"]["chat-1"]["urls_done"]
     assert counts == {FLAGGED: 1, UNKNOWN: 2}
     detector.detect_states.assert_called_once()
@@ -148,7 +148,7 @@ def test_invalid_input_does_not_invoke_models(kwargs):
 ])
 def test_supervisor_cannot_silently_drop_required_work(call, url, chat, lines):
     agent, detector, router, urls = pipeline()
-    router.route_input.return_value = {key: {"verdict": "Yes" if hit else "No", "probability": 0.9 if hit else 0.1} for key, hit in (("call", call), ("url", url))}
+    router.route_input.return_value = {key: {"verdict": "Yes" if hit else "No", "probability": 0.9 if hit else 0.1} for key, hit in (("call", call), ("lookup", url))}
     # 마지막 예는 새 일반 채팅이 있지만 URL만 선택하는 응답이다.
     if not chat and not lines:
         chat = [message("안녕하세요")]
@@ -211,3 +211,42 @@ def test_supervisor_terminal_progress_waits_for_url_work_and_is_emitted_once():
         chat=[message(UNKNOWN, seq=2)], on_progress=events.append)
     assert result.analysis_status == "completed" and events[-1].status == "completed"
     assert sum(event.status == "completed" for event in events) == 1
+
+
+ACCOUNT, PHONE = "11122233334444", "01000001111"
+
+
+def test_number_only_chat_uses_lookup_agent_without_call():
+    agent, detector, _, urls = pipeline()
+    first = message(f"{ACCOUNT} 010-0000-1111 {UNKNOWN}")
+    result = agent.analyze([], [], None, 0, chat=[first])
+    assert result.routes == ["lookup"] and result.call is None
+    assert [(item.type, item.value, item.judgment) for item in result.lookup_analyses] == [("account", ACCOUNT, "risky"), ("phone", PHONE, "risky")]
+    assert result.url_analyses[0].judgment == "unknown"
+    assert set(result.state["lookup_cache"]) == {f"account:{ACCOUNT}", f"phone:{PHONE}"}
+    assert result.state["chat_receipts"]["chat-1"]["urls_done"]
+    detector.detect_states.assert_not_called()
+    # 다른 ID로 같은 번호를 보내면 캐시를 쓰고, 완료한 채팅 재전송은 다시 내보내지 않는다.
+    second = agent.analyze([], [], result.state, 1, chat=[first, message(ACCOUNT, "chat-2", 2)])
+    assert second.routes == [] and second.lookup_analyses[0].judgment == "risky" and second.url_analyses == []
+    assert urls.analyze_number.call_count == 2
+
+
+def test_number_question_also_runs_call_offline_without_scoring_lookup():
+    agent, *_ = pipeline()
+    result = agent.analyze([], [], None, 0, chat=[message(f"이 계좌 괜찮아? {ACCOUNT}")])
+    assert result.routes == ["call", "lookup"] and result.lookup_analyses[0].judgment == "risky"
+    assert result.call.status == "정상"
+
+
+def test_number_lookup_error_is_retried_and_not_cached():
+    agent, _, _, urls = pipeline()
+    urls.analyze_number.return_value = {**OfflineURLAnalyst().analyze_number("account", ACCOUNT), "judgment": "unknown"}
+    first = agent.analyze([], [], None, 0, chat=[message(ACCOUNT)])
+    assert first.lookup_analyses[0].judgment == "error" and first.state["lookup_cache"] == {}
+    assert not first.state["chat_receipts"]["chat-1"]["urls_done"]
+    urls.analyze_number.return_value = None
+    urls.analyze_number.side_effect = OfflineURLAnalyst().analyze_number
+    second = agent.analyze([], [], first.state, 1, chat=[message(ACCOUNT)])
+    assert second.routes == ["lookup"] and second.lookup_analyses[0].judgment == "risky"
+    assert second.state["chat_receipts"]["chat-1"]["urls_done"]

@@ -21,7 +21,7 @@
 | [call_agent.py](../../scamshield/agents/call_agent.py) | 기존 통화 그래프, 동시 판단·보정·점수·통화 상태 |
 | [jev_agent.py](../../scamshield/agents/jev_agent.py) | Jev Supervisor 질문과 F1~F6 감지, HTTP·choice 검증 |
 | [analysis_agent.py](../../scamshield/agents/analysis_agent.py) | Haiku 상태별 맥락 분석·대응·F1/F3 Tool Calling |
-| [url_agent.py](../../scamshield/agents/url_agent.py) | URL 추출·정규화·전용 Tool Calling |
+| [url_agent.py](../../scamshield/agents/url_agent.py) | URL·계좌·전화번호 추출과 조회 Tool Calling |
 | [interfaces.py](../../scamshield/agents/interfaces.py) | 역할별 Protocol, 키 없는 통화 대역 |
 | [llm.py](../../scamshield/llm.py) | 두 Haiku 에이전트가 공유하는 전송·timeout·오류 분류 |
 | [context.py](../../scamshield/context.py) | 전체 이력의 원래 seq·지문 대응과 선택 근거 검증 |

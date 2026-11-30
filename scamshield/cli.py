@@ -94,6 +94,8 @@ def main(argv: list[str] | None = None) -> int:
             for analysis in outcome.url_analyses:
                 label = "Mock" if analysis.tool.is_mock else "조회"
                 print(f"  URL({label}): {analysis.url} → {analysis.judgment}: {analysis.reason}")
+            for analysis in outcome.lookup_analyses:
+                print(f"  {analysis.type}(Mock): {analysis.value} → {analysis.judgment}: {analysis.reason}")
         else:
             print_outcome(outcome)
         print("  state: " + json.dumps(outcome.state, ensure_ascii=False), flush=True)

@@ -1,19 +1,19 @@
-# Jev Supervisor·채팅·URL 계약
+# Jev Supervisor·채팅·조회 계약
 
-상태: 2026-11-23 사용자 요청대로 구현, PR 대상 전체 API 없는 테스트 124개 통과. 실제 모델·BE 연결은 후속이다. 검증과 한계는 [work](../../openspec/changes/jev-supervisor-url/work.md)에 기록한다. 기존 통화 분석은 [State·Graph](state-and-graph.md)를 유지한다.
+상태: 2026-11-23 사용자 요청대로 구현, PR 대상 전체 API 없는 테스트 124개 통과. 실제 모델·BE 연결은 후속이다. 검증과 한계는 [work](../../openspec/changes/jev-supervisor-url/work.md)에 기록한다. 2026-11-30 채팅 조회 대상을 URL·계좌번호·전화번호로 넓혔다([change](../../openspec/changes/chat-lookup-agent/work.md)). 기존 통화 분석은 [State·Graph](state-and-graph.md)를 유지한다.
 
 ## 입력과 실행
 
-입구는 [SupervisorPipeline](../../scamshield/agents/supervisor.py)의 `analyze(history, new_lines, state, now, *, chat=None)`다. `build_supervisor_pipeline(offline=True)`는 명시적인 규칙 대역이다. live는 Jev Supervisor와 기존 Jev 감지·Haiku 분석, Haiku URL agent를 사용한다. live URL 검색은 Google Safe Browsing v5, offline은 명시적 Mock이다. 2026-11-29 전환은 [변경 기록](../../openspec/changes/google-safe-browsing-url/work.md)에 있다.
+입구는 [SupervisorPipeline](../../scamshield/agents/supervisor.py)의 `analyze(history, new_lines, state, now, *, chat=None)`다. `build_supervisor_pipeline(offline=True)`는 명시적인 규칙 대역이다. live는 Jev Supervisor와 기존 Jev 감지·Haiku 분석, Haiku 조회 agent를 사용한다. live URL 검색은 Google Safe Browsing v5, offline은 명시적 Mock이다. 2026-11-29 전환은 [변경 기록](../../openspec/changes/google-safe-browsing-url/work.md)에 있다.
 
 ```mermaid
 flowchart TD
-    I[새 STT·chat·이전 state] --> P[update_context: 검증·중복 제외·URL 추출]
-    P --> S[Jev Supervisor: call/url]
+    I[새 STT·chat·이전 state] --> P[update_context: 검증·중복 제외·URL·번호 추출]
+    P --> S[Jev Supervisor: call/lookup]
     S -->|통화 분석| C[call_agent: 기존 F1~F6·Haiku 분석]
-    S -->|URL 전용| U[url_agent: Haiku Tool Calling → URL 도구]
+    S -->|조회 전용| U[lookup_agent: Haiku Tool Calling → URL·계좌·전화 도구]
     S -->|새 작업 없음| F[finalize]
-    C -->|새 URL 있음| U
+    C -->|새 조회 값 있음| U
     C -->|없음| F
     U --> F
 ```
@@ -28,23 +28,24 @@ flowchart TD
 
 `seq`는 STT·채팅을 통틀어 서버가 발급하는 순서/근거 번호다. 이번에 통화 분석에 전달할 줄끼리 중복되면 오류다. ID는 통화 안에서 불변이며 텍스트·seq가 바뀌면 새 ID를 쓴다. 같은 ID가 다른 내용으로 오면 오류다.
 
-Supervisor는 처리하지 않은 STT·채팅과 `pending_urls`만 보고 call/url을 독립적으로 고른다. STT나 URL 없는 새 채팅은 call이 필수이고, 조회할 새 URL이 있으면 url이 필수다. 모델이 이를 누락하면 오류로 올려 입력을 조용히 소비하지 않는다. URL과 송금 요구 등이 함께 있는 채팅은 두 경로로 갈 수 있다. URL 전용 채팅은 통화 경로 없이 조회할 수 있다. 둘 다 필요하면 통화→URL 순서로 실행하므로 URL 경로 선택이 STT를 밀어내지 않는다.
+Supervisor는 처리하지 않은 STT·채팅과 `pending_lookups`(`[{type, value}]`, type은 `url`·`account`·`phone`)만 보고 call/lookup을 독립적으로 고른다. STT나 조회 값 없는 새 채팅은 call이 필수이고, 조회할 새 값이 있으면 lookup이 필수다. 모델이 이를 누락하면 오류로 올려 입력을 조용히 소비하지 않는다. 조회 값과 송금 요구 등이 함께 있는 채팅은 두 경로로 갈 수 있다. 조회 값만 있는 채팅은 통화 경로 없이 조회할 수 있다. offline 대역은 URL·번호를 뺀 텍스트가 남으면 call도 고른다. 둘 다 필요하면 통화→조회 순서로 실행하므로 조회 경로 선택이 STT를 밀어내지 않는다. 2026-11-30 경로 이름을 `url`에서 `lookup`으로 바꿨다(BE 브리지는 `routes`를 쓰지 않는다).
 
 ## 응답과 상태
 
-구조를 내보낼 때 `python -m scamshield.export_graph --supervisor`는 실제 컴파일된 상위·하위 그래프를 시각화용으로 연결해 `call_agent` 내부의 Jev 감지·`analysis_agent` 호출·조건부 skip까지 보여준다. 하위 START/END만 제외하고 상위 call 진입과 url/done 복귀 간선은 보존한다. 실행 방식은 바꾸지 않는다. `--compact`를 추가하면 내부를 접은 보기를 별도 파일로 출력한다.
+구조를 내보낼 때 `python -m scamshield.export_graph --supervisor`는 실제 컴파일된 상위·하위 그래프를 시각화용으로 연결해 `call_agent` 내부의 Jev 감지·`analysis_agent` 호출·조건부 skip까지 보여준다. 하위 START/END만 제외하고 상위 call 진입과 lookup/done 복귀 간선은 보존한다. 실행 방식은 바꾸지 않는다. `--compact`를 추가하면 내부를 접은 보기를 별도 파일로 출력한다.
 
-`SupervisorOutcome`은 `call`(이번 통화 분석 또는 `None`), `url_analyses`, 실제 실행한 `routes`, 서버가 history에 추가할 `appended_lines`, 다음 요청의 `state`다. 일반 채팅은 `[사용자 입력] …` 줄로 통화 분석에 전달하며 STT와 seq 순서로 정렬한다. 원래 채팅은 서버가 별도로 보관한다. URL 결과는 기존 통화 점수·상태에 임의 합산하지 않는다.
+`SupervisorOutcome`은 `call`(이번 통화 분석 또는 `None`), `url_analyses`, 계좌·전화번호 결과 `lookup_analyses`(`{type, value, judgment, reason, tool}`), 실제 실행한 `routes`, 서버가 history에 추가할 `appended_lines`, 다음 요청의 `state`다. 일반 채팅은 `[사용자 입력] …` 줄로 통화 분석에 전달하며 STT와 seq 순서로 정렬한다. 원래 채팅은 서버가 별도로 보관한다. URL·번호 조회 결과는 기존 통화 점수·상태에 임의 합산하지 않는다.
 
 2026-11-28 `analysis_status`·`failures`와 선택적 `on_progress` 콜백을 추가했다. 통화 감지·분석의 재시도와 근거 선택은 [통화 계약](state-and-graph.md)을 따른다. 진행 이벤트는 analyzing을 전달하고 상위 작업 종료 시 completed/failed를 한 번 보낸다. 통화 내부 완료를 URL 작업 종료 전에 노출하지 않는다. 통화 분석이 없거나 이미 완료한 채팅만 재전송해도 이전 소진 실패는 보존해 반환한다. 이 상태는 통화 분석 완료 여부이며 URL 판정은 기존 url_analyses로 별도 확인한다. Supervisor 라우팅 자체와 URL agent의 재시도 정책은 이번에 변경하지 않았다. 실제 화면·네트워크 전송은 미연결이다.
 
-`SupervisorMemory`는 다음 세 가지를 가진다.
+`SupervisorMemory`는 다음 네 가지를 가진다.
 
 | 필드 | 의미 |
 |---|---|
 | `call_state` | 기존 AgentMemory(판단·보류·시각·통화 맥락). 대화 원문은 포함하지 않는다. |
-| `chat_receipts` | ID별 `{fingerprint, call_done, urls_done}`. 원문 대신 내용/seq의 해시와 경로별 완료 여부. |
+| `chat_receipts` | ID별 `{fingerprint, call_done, urls_done}`. 원문 대신 내용/seq의 해시와 경로별 완료 여부. `urls_done`은 이름은 유지하고 메시지의 URL·번호 조회 완료를 뜻한다. |
 | `url_cache` | 정규화 주소별 성공한 조회 결과. `risky` 또는 `unknown`. 실제 결과는 Google 유효기간 안에서만 재사용하고 오류는 캐시하지 않는다. |
+| `lookup_cache` | `type:value`(예: `account:11122233334444`)별 성공한 번호 Mock 조회 결과. 만료 없이 통화 범위에서 재사용하고 오류는 캐시하지 않는다. |
 
 두 완료 플래그가 true인 메시지는 다시 라우팅하지 않는다. URL 실패 시 `urls_done=false`를 유지한다. 이미 통화 분석한 채팅은 실패 URL을 재시도해도 다시 통화 분석하지 않는다. 여러 주소 중 성공한 것은 재사용하고 실패한 주소만 조회한다. 다른 ID의 채팅이 같은 URL을 보내도 통화 내 캐시를 쓴다. 이 캐시는 통화 범위이며 전역·영구 안전 인증이 아니다.
 
@@ -71,6 +72,12 @@ v5 실제 응답은 Protobuf이며 tools의 최소 proto·생성 파일·protobu
 offline은 고정 목록 MockURLLookup으로 is_mock=true를 반환하고 만료 필드를 추가하지 않는다. live 실패에 offline을 대신하지 않는다. 미조회는 두 모드 모두 사이트 안전의 보장이 아니다.
 
 기존 backend bridge는 {url, judgment, reason, tool}에 messageId·senderId·seq를 붙여 url_analyses로 전달한다. tool은 JSON 객체이므로 만료 시각은 선택 필드다. 새 HTTP endpoint나 메시지 메타데이터 발급을 추가하지 않는다.
+
+## 계좌·전화번호 조회
+
+URL을 뺀 채팅에서 숫자·하이픈 값을 찾아 숫자만 남긴다. 휴대폰·`02`·지역·인터넷 번호와 하이픈 표기의 `1[5-9]XX-XXXX` 대표번호를 전화번호로, 나머지 10~14자리를 계좌번호로 본다. 금액·짧은 번호는 조회하지 않는다. 띄어 쓴 번호나 10~14자리 주문번호 같은 오탐·누락은 데모 범위에서 허용한다.
+
+조회 agent는 값 하나마다 Haiku에 해당 도구(`check_account`·`check_phone`)를 강제한다. 요청 값과 다른 값·다른 도구·허용하지 않은 인자는 실행하지 않고, 모델 최대 2회·조회 1회, 판정은 위 표처럼 도구 결과로 정한다. 조회는 [Mock 목록](../../scamshield/tools/mock.py)의 지어낸 사기 계좌·사기 전화번호이며 live에서도 `is_mock=true`다. `check_phone`은 사기 번호를 기관 대표번호 비교보다 먼저 `flagged`로 반환하며, 통화 분석 F1·F3도 같은 목록을 쓴다. BE·FE의 `lookup_analyses` 표시는 후속이다.
 
 ## 서버와 agent의 책임
 

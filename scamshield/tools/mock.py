@@ -8,7 +8,8 @@ import re
 from urllib.parse import urlsplit
 
 # 모두 지어낸 예시 값이다.
-FRAUD_ACCOUNTS = {"11122233334444", "99988877776666"}
+FRAUD_ACCOUNTS = {"11122233334444", "99988877776666", "3020000012345"}
+FRAUD_PHONES = {"01000001111", "07000001234"}
 FLAGGED_DOMAINS = {"safe-account-check.example", "police-case-viewer.example"}
 REMOTE_CONTROL_APPS = ("팀뷰어", "teamviewer", "애니데스크", "anydesk", "원격지원", "원격제어", "퀵서포트", "quicksupport")
 OFFICIAL_NUMBERS = {
@@ -58,7 +59,11 @@ def check_phone(phone_number: str, claimed_institution: str = "") -> dict:
     digits = _digits(phone_number)
     if len(digits) < 3:
         return {"status": "error", "detail": "전화번호 형식을 알 수 없어 조회하지 못했습니다."}
+    if digits in FRAUD_PHONES:
+        return {"status": "flagged", "detail": "사기 신고 이력이 있는 전화번호입니다."}
     official = OFFICIAL_NUMBERS.get((claimed_institution or "").strip())
     if official is not None and digits not in official:
         return {"status": "flagged", "detail": f"{claimed_institution} 대표번호({', '.join(sorted(official))})와 다릅니다."}
-    return {"status": "not_found", "detail": "대표번호 목록과 비교할 수 없거나 일치합니다. 안전하다는 뜻은 아닙니다."}
+    if official is not None:
+        return {"status": "not_found", "detail": f"사기 신고 이력이 없고 {claimed_institution} 대표번호와 일치합니다. 안전하다는 뜻은 아닙니다."}
+    return {"status": "not_found", "detail": "사기 신고 이력이 조회되지 않았습니다. 안전하다는 뜻은 아닙니다."}

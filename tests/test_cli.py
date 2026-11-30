@@ -50,7 +50,7 @@ def test_empty_stt_text_and_conflicting_options():
 def test_chat_url_uses_supervisor_and_mock_tool():
     result = run_cli("--offline", "--chat", "https://safe-account-check.example/")
     assert result.returncode == 0, result.stderr
-    assert "Supervisor 경로: url" in result.stdout
+    assert "Supervisor 경로: lookup" in result.stdout
     assert "URL(Mock)" in result.stdout and "risky" in result.stdout
     assert "통화 상태:" not in result.stdout
 
@@ -58,7 +58,7 @@ def test_chat_url_uses_supervisor_and_mock_tool():
 def test_mixed_stt_and_url_runs_both_routes():
     result = run_cli("--offline", "--text", "송금하세요.", "--chat", "https://example.com/")
     assert result.returncode == 0, result.stderr
-    assert "Supervisor 경로: call, url" in result.stdout
+    assert "Supervisor 경로: call, lookup" in result.stdout
     assert "통화 상태: 위험" in result.stdout and "unknown" in result.stdout
 
 
