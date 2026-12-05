@@ -124,11 +124,19 @@ def build_graph(detector: Detector, analyst: Analyst, *, retry_wait=None):
         if failure:
             key = "jev:" + ",".join(map(str, failure.seqs))
             memory["failures"][key] = failure.model_dump()
-            return {"states": {}, "memory": memory, "todo": {}}
+            return {"states": {}, "memory": memory, "todo": {}, "routing": {}}
         first = len(state["history"]) + 1
         positions = list(range(first, first + n_new))
         todo = route(states, memory, [line["seq"] for line in state["new_lines"]], positions)
-        return {"states": states, "memory": memory, "todo": todo}
+        # 보류했다 이번에 함께 부르는 상태는 Jev가 No여도 judged다.
+        routing = {
+            code: "judged" if code in todo
+            else "not_detected" if states[code]["verdict"] == "No"
+            else "held" if code in memory["held"]
+            else "already_risky"
+            for code in PRIORITY
+        }
+        return {"states": states, "memory": memory, "todo": todo, "routing": routing}
 
     def judge_states(state: AgentState) -> dict:
         memory = deepcopy(state["memory"])
@@ -232,6 +240,8 @@ def build_graph(detector: Detector, analyst: Analyst, *, retry_wait=None):
             "context_seqs": sorted({seq for code in risky for seq in handled[code]["context_seqs"]}),
             "states": state["states"],
             "state_analyses": state["state_analyses"],
+            "routing": state["routing"],
+            "points": {code: round(value) for code, value in points.items()},
             "state": memory,
         }
         emit = state.get("on_progress") or (lambda event: None)

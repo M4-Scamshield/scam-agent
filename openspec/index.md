@@ -20,6 +20,18 @@
 
 공통 설계의 기준은 `docs/design/`, 현재 구현 설명은 `docs/architecture/`에 둔다. change 문서는 해당 변경의 요구와 적용 방법·진행을 담고 상위 문서로 연결한다. 변경이 반영되면 관련 기준 문서를 갱신하고, 본문의 관련 문서 항목에서 해당 change와 검증 기록으로 연결한다.
 
+## 분석 요청별 판단 기록(decision trace) — 진행 중(agent·BE 구현·로컬 테스트 완료, Java DB 테스트·PR 남음)
+
+이슈 [#23](https://github.com/M4-Scamshield/scam-agent/issues/23), scam-agent·BE 브랜치 `feat/decision-trace`.
+
+2026-12-05 사용자 요청으로 분석 요청마다 Jev 감지·Haiku 호출 이유·보정 전후 판단·점수 칸을 `trace`로 남기고 BE가 저장·전달한다. FE 일반 화면에는 표시하지 않는다(별도 페이지는 후속).
+
+- [proposal](changes/decision-trace/proposal.md): 문제·범위.
+- [spec](changes/decision-trace/spec.md): routing·points·trace 요구.
+- [design](changes/decision-trace/design.md): 데이터 흐름과 파일별 변경.
+- [tasks](changes/decision-trace/tasks.md): 진행 상태.
+- [work](changes/decision-trace/work.md): TDD 검증 기록·한계.
+
 ## 채팅 URL·계좌·전화번호 조회 에이전트 — 진행 중(구현·실제 Jev·Haiku 확인 완료, BE·FE 후속)
 
 이슈 [#21](https://github.com/M4-Scamshield/scam-agent/issues/21), 브랜치 `feat/chat-lookup-agent`.
