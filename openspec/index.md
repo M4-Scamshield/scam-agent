@@ -22,7 +22,7 @@
 
 ## 분석 요청별 판단 기록(decision trace) — 진행 중(agent·BE 구현·로컬 테스트 완료, Java DB 테스트·PR 남음)
 
-이슈 [#23](https://github.com/M4-Scamshield/scam-agent/issues/23), scam-agent·BE 브랜치 `feat/decision-trace`.
+이슈 [#23](https://github.com/M4-Scamshield/scam-agent/issues/23), PR [#24](https://github.com/M4-Scamshield/scam-agent/pull/24)·[BE#18](https://github.com/M4-Scamshield/BE_ScamShield/pull/18)(머지 전).
 
 2026-12-05 사용자 요청으로 분석 요청마다 Jev 감지·Haiku 호출 이유·보정 전후 판단·점수 칸을 `trace`로 남기고 BE가 저장·전달한다. FE 일반 화면에는 표시하지 않는다(별도 페이지는 후속).
 
