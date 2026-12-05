@@ -136,6 +136,10 @@ class AgentMemory(BaseModel):
     failures: dict[str, AnalysisFailure] = {}
 
 
+# 이번 요청에서 상태별로 Haiku를 부르거나 부르지 않은 이유
+RouteReason = Literal["judged", "held", "already_risky", "not_detected"]
+
+
 class AnalysisOutcome(BaseModel):
     status: Literal["위험", "주의", "정상"] | None
     score: int | None = Field(ge=0, le=100)
@@ -144,6 +148,10 @@ class AnalysisOutcome(BaseModel):
     evidence_seqs: list[int]
     states: dict[str, JevDecision]
     state_analyses: list[StateAnalysis]
+    # 감지 실패면 빈 dict
+    routing: dict[str, RouteReason] = {}
+    # 판단된 적 있는 상태별 현재 점수 칸(감쇠 반영). 합이 score(최대 100)다.
+    points: dict[str, int] = {}
     state: dict
     context_seqs: list[int] = []
     analysis_status: Literal["completed", "failed"] = "completed"
@@ -255,6 +263,7 @@ class AgentState(AnalyzeInput, total=False):
     line_seqs: list[int | None]
     states: dict
     todo: dict
+    routing: dict
     state_analyses: list[dict]
     outcome: dict
 

@@ -360,3 +360,54 @@ def test_build_pipeline_live_and_offline(monkeypatch):
 def test_graph_nodes():
     nodes = set(CallPipeline(FakeDetector(), FakeAnalyst()).graph.get_graph().nodes)
     assert {"update_context", "detect_states", "judge_states", "finalize"} <= nodes
+
+
+# 판단 기록: 점수가 오르지 않은 이유를 상태별로 구분할 수 있어야 한다.
+def test_routing_says_not_detected_when_jev_says_no():
+    outcome = Call(FakeDetector(set()), FakeAnalyst()).say("[상대] 내일 회의는 3시에 해요.")
+    assert outcome.routing == {code: "not_detected" for code in STATES}
+    assert outcome.points == {}
+
+
+def test_routing_shows_held_then_released_states():
+    call = Call(FakeDetector({"F3"}, {"F6"}), FakeAnalyst())
+    first = call.say("[상대] 이 주소로 들어가 보세요.")
+    assert first.routing["F3"] == "held"
+    assert {code for code, reason in first.routing.items() if reason != "not_detected"} == {"F3"}
+    # 보류했던 F3는 이번에 Jev가 No여도 함께 불렸다.
+    second = call.say("[상대] 저는 담당 수사관입니다.")
+    assert (second.routing["F3"], second.routing["F6"], second.routing["F1"]) == ("judged", "judged", "not_detected")
+
+
+def test_routing_shows_already_risky_state_is_not_rejudged():
+    analyst = FakeAnalyst(F1=judged("risky", response="송금하지 마세요."))
+    call = Call(FakeDetector({"F1"}, {"F1", "F4"}), analyst)
+    call.say("[상대] 송금하세요.")
+    again = call.say("[상대] 지금 안 하면 계좌가 동결됩니다.")
+    assert (again.routing["F1"], again.routing["F4"]) == ("already_risky", "judged")
+    assert analyst.called() == ["F1", "F4"]
+
+
+def test_points_show_each_state_cell_and_decay():
+    analyst = FakeAnalyst(F1=judged("uncertain"), F4=judged("within_normal"), F6=judged("risky", response="확인하세요."))
+    call = Call(FakeDetector({"F1", "F4", "F6"}, set()), analyst)
+    first = call.say("[상대] a", now=0)
+    assert first.points == {"F1": 20, "F4": 0, "F6": 10}
+    assert sum(first.points.values()) == first.score
+    later = call.say("[나] b", now=60)
+    assert later.points == {"F1": 10, "F4": 0, "F6": 10} and later.score == 20
+
+
+def test_failed_haiku_is_judged_route_without_analysis():
+    outcome = Call(FakeDetector({"F1"}), FakeAnalyst(F1=AnalystError("TIMEOUT"))).say("[상대] 송금하세요.")
+    assert outcome.routing["F1"] == "judged"
+    assert outcome.state_analyses == [] and outcome.failures[0].state == "F1"
+
+
+def test_jev_failure_has_no_routing():
+    class Broken:
+        def detect_states(self, lines, n_new):
+            raise RuntimeError("down")
+
+    outcome = Call(Broken(), FakeAnalyst()).say("[상대] 입력")
+    assert outcome.routing == {} and outcome.points == {}
