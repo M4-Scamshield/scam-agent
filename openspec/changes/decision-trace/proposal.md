@@ -1,6 +1,6 @@
 # 분석 요청별 판단 기록(decision trace)
 
-상태: 진행 중(agent·BE 구현과 로컬 테스트 완료, Java DB 테스트·PR 남음). 이슈 [#23](https://github.com/M4-Scamshield/scam-agent/issues/23).
+상태: 진행 중(구현·검증 완료, PR 리뷰·머지 대기). 이슈 [#23](https://github.com/M4-Scamshield/scam-agent/issues/23).
 
 ## 문제와 목표
 

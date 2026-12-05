@@ -20,7 +20,7 @@
 
 공통 설계의 기준은 `docs/design/`, 현재 구현 설명은 `docs/architecture/`에 둔다. change 문서는 해당 변경의 요구와 적용 방법·진행을 담고 상위 문서로 연결한다. 변경이 반영되면 관련 기준 문서를 갱신하고, 본문의 관련 문서 항목에서 해당 change와 검증 기록으로 연결한다.
 
-## 분석 요청별 판단 기록(decision trace) — 진행 중(agent·BE 구현·로컬 테스트 완료, Java DB 테스트·PR 남음)
+## 분석 요청별 판단 기록(decision trace) — 진행 중(구현·CI 검증 완료, PR 머지 대기)
 
 이슈 [#23](https://github.com/M4-Scamshield/scam-agent/issues/23), PR [#24](https://github.com/M4-Scamshield/scam-agent/pull/24)·[BE#18](https://github.com/M4-Scamshield/BE_ScamShield/pull/18)(머지 전).
 
