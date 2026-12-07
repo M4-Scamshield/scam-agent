@@ -38,6 +38,8 @@ AnalysisOutcome([state.py](../../scamshield/state.py)):
 | context_seqs | 판단에 필요한 신분·목적 등 보조 맥락의 원래 seq |
 | states | 이번 Jev 상태별 verdict·P(Yes). 감지 실패면 빈 dict |
 | state_analyses | 이번에 성공한 상태별 보정 전후 판단·도구 결과·선택 근거 |
+| routing | 상태별 이번 Haiku 호출 여부의 이유: judged·held·already_risky·not_detected. 감지 실패면 빈 dict |
+| points | 판단된 적 있는 상태별 현재 점수 칸(감쇠 반영). 합이 score. BE 브리지가 이것으로 판단 기록 trace를 만든다([decision-trace](../../openspec/changes/decision-trace/proposal.md)) |
 | state | handled·call_context·seen·held·line_refs·failures. 다음 요청용 JSON |
 
 ## Jev 상태 감지
