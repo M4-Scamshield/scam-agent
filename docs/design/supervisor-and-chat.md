@@ -34,7 +34,7 @@ Supervisor는 처리하지 않은 STT·채팅과 `pending_lookups`(`[{type, valu
 
 구조를 내보낼 때 `python -m scamshield.export_graph --supervisor`는 실제 컴파일된 상위·하위 그래프를 시각화용으로 연결해 `call_agent` 내부의 Jev 감지·`analysis_agent` 호출·조건부 skip까지 보여준다. 하위 START/END만 제외하고 상위 call 진입과 lookup/done 복귀 간선은 보존한다. 실행 방식은 바꾸지 않는다. `--compact`를 추가하면 내부를 접은 보기를 별도 파일로 출력한다.
 
-`SupervisorOutcome`은 `call`(이번 통화 분석 또는 `None`), `url_analyses`, 계좌·전화번호 결과 `lookup_analyses`(`{type, value, judgment, reason, tool}`), 실제 실행한 `routes`, 서버가 history에 추가할 `appended_lines`, 다음 요청의 `state`다. 일반 채팅은 `[사용자 입력] …` 줄로 통화 분석에 전달하며 STT와 seq 순서로 정렬한다. 원래 채팅은 서버가 별도로 보관한다. URL·번호 조회 결과는 기존 통화 점수·상태에 임의 합산하지 않는다.
+`SupervisorOutcome`은 `call`(이번 통화 분석 또는 `None`), `url_analyses`, 계좌·전화번호 결과 `lookup_analyses`(`{type, value, judgment, reason, tool}`), 실제 실행한 `routes`, 서버가 history에 추가할 `appended_lines`, 다음 요청의 `state`다. 일반 채팅은 `[사용자 입력] …` 줄로 통화 분석에 전달하며 STT와 seq 순서로 정렬한다. 원래 채팅은 서버가 별도로 보관한다. 2026-12-15부터 채팅 조회 결과가 위험이면 통화 상태를 올린다: 계좌는 F1, 전화번호·URL은 F3을 위험으로 두며 통화 중 도구가 `flagged`일 때와 같다. 이미 위험이면 근거 seq만 더하고, 조회만 한 요청이어도 다시 계산한 통화 결과를 `call`로 반환한다. `unknown`·`error`는 점수에 넣지 않는다([change spec](../../openspec/changes/chat-lookup-agent/spec.md)).
 
 2026-11-28 `analysis_status`·`failures`와 선택적 `on_progress` 콜백을 추가했다. 통화 감지·분석의 재시도와 근거 선택은 [통화 계약](state-and-graph.md)을 따른다. 진행 이벤트는 analyzing을 전달하고 상위 작업 종료 시 completed/failed를 한 번 보낸다. 통화 내부 완료를 URL 작업 종료 전에 노출하지 않는다. 통화 분석이 없거나 이미 완료한 채팅만 재전송해도 이전 소진 실패는 보존해 반환한다. 이 상태는 통화 분석 완료 여부이며 URL 판정은 기존 url_analyses로 별도 확인한다. Supervisor 라우팅 자체와 URL agent의 재시도 정책은 이번에 변경하지 않았다. 실제 화면·네트워크 전송은 미연결이다.
 
@@ -77,7 +77,7 @@ offline은 고정 목록 MockURLLookup으로 is_mock=true를 반환하고 만료
 
 URL을 뺀 채팅에서 숫자·하이픈 값을 찾아 숫자만 남긴다. 휴대폰·`02`·지역·인터넷 번호와 하이픈 표기의 `1[5-9]XX-XXXX` 대표번호를 전화번호로, 나머지 10~14자리를 계좌번호로 본다. 금액·짧은 번호는 조회하지 않는다. 띄어 쓴 번호나 10~14자리 주문번호 같은 오탐·누락은 데모 범위에서 허용한다.
 
-조회 agent는 값 하나마다 Haiku에 해당 도구(`check_account`·`check_phone`)를 강제한다. 요청 값과 다른 값·다른 도구·허용하지 않은 인자는 실행하지 않고, 모델 최대 2회·조회 1회, 판정은 위 표처럼 도구 결과로 정한다. 조회는 [Mock 목록](../../scamshield/tools/mock.py)의 지어낸 사기 계좌·사기 전화번호이며 live에서도 `is_mock=true`다. `check_phone`은 사기 번호를 기관 대표번호 비교보다 먼저 `flagged`로 반환하며, 통화 분석 F1·F3도 같은 목록을 쓴다. BE·FE의 `lookup_analyses` 표시는 후속이다.
+조회 agent는 값 하나마다 Haiku에 해당 도구(`check_account`·`check_phone`)를 강제한다. 요청 값과 다른 값·다른 도구·허용하지 않은 인자는 실행하지 않고, 모델 최대 2회·조회 1회, 판정은 위 표처럼 도구 결과로 정한다. 조회는 [Mock 목록](../../scamshield/tools/mock.py)의 지어낸 사기 계좌·사기 전화번호이며 live에서도 `is_mock=true`다. `check_phone`은 사기 번호를 기관 대표번호 비교보다 먼저 `flagged`로 반환하며, 통화 분석 F1·F3도 같은 목록을 쓴다. BE·FE는 `lookup_analyses`를 채팅 옆에 따로 표시한다.
 
 ## 서버와 agent의 책임
 

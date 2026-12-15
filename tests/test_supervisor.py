@@ -30,7 +30,7 @@ def pipeline():
 def test_url_only_does_not_invoke_call_agent():
     agent, detector, router, urls = pipeline()
     result = agent.analyze([], [], None, 0, chat=[message()])
-    assert result.routes == ["lookup"] and result.call is None and result.appended_lines == []
+    assert result.routes == ["lookup"] and result.appended_lines == []
     assert result.url_analyses[0].judgment == "risky" and result.url_analyses[0].tool.is_mock
     detector.detect_states.assert_not_called()
     urls.analyze_url.assert_called_once_with(FLAGGED)
@@ -220,7 +220,7 @@ def test_number_only_chat_uses_lookup_agent_without_call():
     agent, detector, _, urls = pipeline()
     first = message(f"{ACCOUNT} 010-0000-1111 {UNKNOWN}")
     result = agent.analyze([], [], None, 0, chat=[first])
-    assert result.routes == ["lookup"] and result.call is None
+    assert result.routes == ["lookup"] and result.call.score == 80
     assert [(item.type, item.value, item.judgment) for item in result.lookup_analyses] == [("account", ACCOUNT, "risky"), ("phone", PHONE, "risky")]
     assert result.url_analyses[0].judgment == "unknown"
     assert set(result.state["lookup_cache"]) == {f"account:{ACCOUNT}", f"phone:{PHONE}"}
@@ -230,13 +230,42 @@ def test_number_only_chat_uses_lookup_agent_without_call():
     second = agent.analyze([], [], result.state, 1, chat=[first, message(ACCOUNT, "chat-2", 2)])
     assert second.routes == [] and second.lookup_analyses[0].judgment == "risky" and second.url_analyses == []
     assert urls.analyze_number.call_count == 2
+    assert second.call.evidence_seqs == [1, 2]
 
 
-def test_number_question_also_runs_call_offline_without_scoring_lookup():
+@pytest.mark.parametrize(("text", "code"), [(ACCOUNT, "F1"), ("010-0000-1111", "F3"), (FLAGGED, "F3")])
+def test_risky_chat_lookup_raises_call_state_without_call_agent(text, code):
+    agent, detector, *_ = pipeline()
+    result = agent.analyze([], [], None, 0, chat=[message(text, seq=3)])
+    detector.detect_states.assert_not_called()
+    assert result.call.status == "위험" and result.call.score == 40 and result.call.evidence_seqs == [3]
+    assert result.call.message and result.call.reason
+    handled = result.state["call_state"]["handled"]
+    assert list(handled) == [code] and handled[code]["judgment"] == "risky" and handled[code]["judged_at"] == 0
+
+
+def test_unknown_chat_lookup_does_not_touch_call_state():
+    agent, *_ = pipeline()
+    result = agent.analyze([], [], None, 0, chat=[message(f"{UNKNOWN} 02-123-4567")])
+    assert result.call is None and result.state["call_state"]["handled"] == {}
+
+
+def test_chat_lookup_adds_to_existing_call_score_and_keeps_risky_reason():
+    agent, *_ = pipeline()
+    first = agent.analyze([], [NewLine(seq=1, text="[p1] 지금 송금하세요.")], None, 0)
+    reason = first.state["call_state"]["handled"]["F1"]["reason"]
+    second = agent.analyze([line.text for line in first.appended_lines], [], first.state, 1,
+                           chat=[message(f"{ACCOUNT} {FLAGGED}", seq=2)])
+    handled = second.state["call_state"]["handled"]
+    assert second.call.score == first.call.score + 40 and handled["F3"]["judgment"] == "risky"
+    assert handled["F1"]["reason"] == reason and handled["F1"]["evidence_seqs"] == [1, 2]
+
+
+def test_number_question_also_runs_call_offline_and_scores_lookup():
     agent, *_ = pipeline()
     result = agent.analyze([], [], None, 0, chat=[message(f"이 계좌 괜찮아? {ACCOUNT}")])
     assert result.routes == ["call", "lookup"] and result.lookup_analyses[0].judgment == "risky"
-    assert result.call.status == "정상"
+    assert result.call.status == "위험" and result.call.score == 40
 
 
 def test_number_lookup_error_is_retried_and_not_cached():

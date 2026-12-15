@@ -10,6 +10,8 @@
 - [x] Supervisor 계약·아키텍처·README·그래프 그림과 work를 맞춘다.
 - [x] 실제 Jev Supervisor 라우팅을 번호 채팅으로 확인한다.
 - [x] 실제 Haiku 키로 번호 조회 Tool Calling을 확인한다.
-- [ ] BE 브리지·FE에서 `lookup_analyses`를 표시한다(별도 저장소 후속).
+- [x] BE 브리지·FE에서 `lookup_analyses`를 표시한다(BE #20·FE #33, dev 병합).
+- [x] 위험 채팅 조회 결과를 통화 상태 F1·F3로 점수에 넣는다(2026-12-15, 테스트 233 통과).
+- [ ] 점수 반영 PR 병합 후 BE 브리지 계약·FE 안내 문구를 맞추고 dev 화면에서 확인한다.
 
 [spec](spec.md), [design](design.md), [work](work.md)

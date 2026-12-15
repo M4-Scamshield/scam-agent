@@ -24,7 +24,7 @@
 
 이슈 [#21](https://github.com/M4-Scamshield/scam-agent/issues/21), 브랜치 `feat/chat-lookup-agent`.
 
-2026-11-30 사용자 요청으로 채팅 URL 전용 Haiku Tool Calling 에이전트를 계좌·전화번호까지 조회하도록 넓힌다. 번호는 사기 목록 Mock, 결과는 새 `lookup_analyses`로 반환하며 통화 점수에 반영하지 않는다. BE·FE 표시는 후속이다.
+2026-11-30 사용자 요청으로 채팅 URL 전용 Haiku Tool Calling 에이전트를 계좌·전화번호까지 조회하도록 넓힌다. 번호는 사기 목록 Mock, 결과는 새 `lookup_analyses`로 반환한다. BE·FE 표시는 dev에 병합했다. 2026-12-15 사용자 결정으로 위험 조회 결과를 통화 상태 F1(계좌)·F3(전화·URL)로 점수에 넣는다(브랜치 `feat/chat-lookup-score`).
 
 - [proposal](changes/chat-lookup-agent/proposal.md): 문제·범위·사용자 결정.
 - [spec](changes/chat-lookup-agent/spec.md): 추출·조회·응답 요구.
