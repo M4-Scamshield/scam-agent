@@ -208,7 +208,7 @@ class SupervisorMemory(BaseModel):
 
 
 class SupervisorOutcome(BaseModel):
-    # 기존 통화 점수와 URL·번호 조회 판정은 별도로 반환한다.
+    # URL·번호 조회 판정은 별도로 반환한다. 위험 조회는 통화 상태(F1·F3)에도 들어가 call에 반영된다.
     call: AnalysisOutcome | None
     url_analyses: list[URLAnalysis]
     lookup_analyses: list[LookupAnalysis] = []

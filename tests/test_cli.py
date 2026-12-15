@@ -52,7 +52,7 @@ def test_chat_url_uses_supervisor_and_mock_tool():
     assert result.returncode == 0, result.stderr
     assert "Supervisor 경로: lookup" in result.stdout
     assert "URL(Mock)" in result.stdout and "risky" in result.stdout
-    assert "통화 상태:" not in result.stdout
+    assert "통화 상태: 위험" in result.stdout  # 위험 링크는 통화 상태 F3로 점수에 들어간다.
 
 
 def test_mixed_stt_and_url_runs_both_routes():

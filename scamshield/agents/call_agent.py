@@ -48,6 +48,31 @@ def state_points(handled: dict, now: float) -> dict[str, float]:
     return points
 
 
+def summarize(memory: dict, now: float) -> dict:
+    """handled에서 통화 상태·점수·경고를 계산한다. 채팅 조회 결과를 반영할 때도 같은 규칙을 쓴다."""
+    handled = memory["handled"]
+    points = state_points(handled, now)
+    risky = [code for code in PRIORITY if handled.get(code, {}).get("judgment") == "risky"]
+    watch = [code for code in PRIORITY if handled.get(code, {}).get("judgment") == "uncertain" and points[code] > 0]
+    status = "위험" if risky else "주의" if watch else "정상"
+    failures = list(memory["failures"].values())
+    # 사용자 화면의 근거는 가장 중요한 상태 하나의 이유만 쓴다(여럿을 이으면 길고, uncertain의 "근거 부족"이 섞인다).
+    # 위험이면 가장 최근에 risky가 된 상태(같은 때면 우선순위)를 쓴다. 위험 뒤 갱신 경고에 새 근거가 보이게 한다.
+    latest = max((handled[code]["judged_at"] for code in risky), default=None)
+    top = ([code for code in risky if handled[code]["judged_at"] == latest] or watch or [None])[0]
+    message = (handled[top]["response"] or FALLBACK_MESSAGE) if risky else None
+    return {
+        "status": status if not failures or risky else None,
+        "score": min(100, round(sum(points.values()))) if not failures or risky else None,
+        "analysis_status": "failed" if failures else "completed",
+        "failures": failures,
+        "message": message,
+        "reason": (handled[top]["reason"] or None) if top else None,
+        "evidence_seqs": sorted({seq for code in risky for seq in handled[code]["evidence_seqs"]}),
+        "context_seqs": sorted({seq for code in risky for seq in handled[code]["context_seqs"]}),
+    }
+
+
 def _merge(old: dict, new: dict) -> dict:
     return {
         "probability": new["probability"],
@@ -210,32 +235,14 @@ def build_graph(detector: Detector, analyst: Analyst, *, retry_wait=None):
 
     def finalize(state: AgentState) -> dict:
         memory = state["memory"]
-        handled = memory["handled"]
-        points = state_points(handled, state["now"])
-        risky = [code for code in PRIORITY if handled.get(code, {}).get("judgment") == "risky"]
-        watch = [code for code in PRIORITY if handled.get(code, {}).get("judgment") == "uncertain" and points[code] > 0]
-        status = "위험" if risky else "주의" if watch else "정상"
-        failures = list(memory["failures"].values())
-        # 사용자 화면의 근거는 가장 중요한 상태 하나의 이유만 쓴다(여럿을 이으면 길고, uncertain의 "근거 부족"이 섞인다).
-        # 위험이면 가장 최근에 risky가 된 상태(같은 때면 우선순위)를 쓴다. 위험 뒤 갱신 경고에 새 근거가 보이게 한다.
-        latest = max((handled[code]["judged_at"] for code in risky), default=None)
-        top = ([code for code in risky if handled[code]["judged_at"] == latest] or watch or [None])[0]
-        message = (handled[top]["response"] or FALLBACK_MESSAGE) if risky else None
         outcome = {
-            "status": status if not failures or risky else None,
-            "score": min(100, round(sum(points.values()))) if not failures or risky else None,
-            "analysis_status": "failed" if failures else "completed",
-            "failures": failures,
-            "message": message,
-            "reason": (handled[top]["reason"] or None) if top else None,
-            "evidence_seqs": sorted({seq for code in risky for seq in handled[code]["evidence_seqs"]}),
-            "context_seqs": sorted({seq for code in risky for seq in handled[code]["context_seqs"]}),
+            **summarize(memory, state["now"]),
             "states": state["states"],
             "state_analyses": state["state_analyses"],
             "state": memory,
         }
         emit = state.get("on_progress") or (lambda event: None)
-        emit(AnalysisProgress(status=outcome["analysis_status"], seqs=[line["seq"] for line in state["new_lines"]], failures=failures))
+        emit(AnalysisProgress(status=outcome["analysis_status"], seqs=[line["seq"] for line in state["new_lines"]], failures=outcome["failures"]))
         return {"outcome": outcome}
 
     builder = StateGraph(AgentState, input_schema=AnalyzeInput)

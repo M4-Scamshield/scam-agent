@@ -36,6 +36,26 @@ Codex CLI(`gpt-6-luna`, read-only)로 리뷰했다. 기본 설정 모델 `gpt-6.
 
 `02-112`는 5자리라 채팅 추출 대상이 아니다. `check_phone`을 직접 호출하면 flagged다. [test_mock_tools.py](../../../tests/test_mock_tools.py)에 조회·추출 테스트를 추가했다. 테스트를 먼저 작성했을 때 조회 9건이 실패했고, 데이터 추가 후 전체 228개가 통과했다. offline CLI에서 `02-1588-2100`과 `328-61-21-1967524`가 risky로 나왔다.
 
+## 2026-12-15 BE·FE 후속: 모든 채팅 분석과 번호 조회 표시
+
+사용자 결정: 모든 전체채팅을 에이전트로 보내고, 번호 조회 결과는 점수에 넣지 않고 채팅에 따로 표시한다. agent 저장소 코드는 바꾸지 않았다.
+
+- BE(worktree `BE_chat-all`, 브랜치 `feat/chat-all-analysis`, `origin/dev` 기준): `ChatController`의 URL 입구 검사(204)를 없애 모든 채팅을 202로 받는다. 브리지가 `lookup_analyses`를 메시지 ID·seq와 함께 넘기고 번호 조회 오류를 `stage=lookup` 실패로 남긴다. Java `AnalysisResponse.LookupAnalysis`, `analysis_result.lookup_analyses` 컬럼(`V9__lookup_chat.sql`, 열린 BE PR #18이 V8 사용), SSE `analysis_result.lookup_analyses`, 계약 `response_lookup_chat.json`.
+- FE(worktree `FE_chat-lookup`, 브랜치 `feat/chat-lookup-display`, `origin/dev` 기준): 발신자가 모든 전체채팅을 제출한다. URL·계좌·전화번호 후보가 있는 메시지에만 배지를 단다. 번호 결과는 "번호 조회: 위험/안전" 배지와 별도 안내로 표시한다.
+- Java 가짜 분석기(`agent.mode=fake`)는 모든 채팅을 실패로 처리한다. 채팅 시험은 `agent.mode=http`와 브리지가 필요하다.
+
+검증: 브리지 32 passed(`AGENT_DIR`=이 저장소), BE `./gradlew test` 62개 실패 0, FE `tsc` 통과·Playwright 57 passed. 별도 DB(`scamshield_e2e`)에서 BE(http)·offline 브리지로 채팅 3건을 보냈다. 일반 채팅은 통화 분석(F1, 40점, alert)이 됐다. 번호 채팅은 `call_analyzed=false`, 계좌·전화 risky였다. URL 채팅은 `url_analyses` unknown이었다. 실제 Jev·Haiku로는 확인하지 않았다.
+
+## 2026-12-15 채팅 조회 결과의 점수 반영
+
+사용자 결정: 채팅으로 보낸 URL·계좌·전화번호의 위험 결과도 점수에 넣는다. 통화 중 조회와 같은 규칙을 쓴다(계좌 F1, 전화·URL F3, 각 40점). 브랜치 `feat/chat-lookup-score`(main 기준, worktree `scam-agent-chat-score`).
+
+- [call_agent.py](../../../scamshield/agents/call_agent.py): `finalize`의 상태·점수·경고 계산을 `summarize(memory, now)`로 꺼냈다. 동작은 같다.
+- [supervisor.py](../../../scamshield/agents/supervisor.py): `finalize`에서 위험 조회 결과를 `call_state.handled`에 넣고 `summarize`로 다시 계산해 `call`로 반환한다. 이미 위험인 상태는 근거 seq만 더한다. 새 채팅의 결과와 이번에 새로 조회한 값만 넣어 재시도 채팅이 이미 넣은 값을 다시 넣지 않는다. 경고 문구는 종류별 고정 문장, 이유는 조회 결과의 reason이다.
+- 테스트를 먼저 바꿔 6건 실패를 확인한 뒤 구현했다. 기존 "점수 미반영" 기대 2건(번호 전용 채팅, CLI URL 전용)은 새 결정에 맞게 바꿨다.
+- BE 영향: 브리지 CI가 scam-agent `main`을 받으므로 번호 전용 채팅의 "점수 없음" 테스트가 깨진다. BE 브랜치 `feat/chat-lookup-score`에서 테스트·계약 파일·README를 맞췄다. agent PR 병합 뒤 BE PR을 병합해야 한다. FE는 화면 변경이 필요 없고 `analysisApi.ts`의 "점수에 더하지 않는다" 주석만 남는다.
+- 한계: 조회만으로 바뀐 결과는 Jev 감지가 없어 판단 기록(trace)의 해당 상태 행에 `current=risky`·점수만 있고 `judgment`·`route`는 비어 있다.
+
 ## 검증
 
 | 명령 또는 확인 | 결과 | 근거·한계 |
@@ -46,10 +66,13 @@ Codex CLI(`gpt-6-luna`, read-only)로 리뷰했다. 기본 설정 모델 `gpt-6.
 | `uv run --locked python -m scamshield.export_graph --supervisor` | 그래프 그림 갱신(`lookup_agent`) | |
 | `check_docs.py` | PASS | 링크·인덱스 범위 |
 | 실제 Jev Supervisor + offline 통화·조회 대역(채팅 6건) | 번호·URL만 있거나 확인만 묻는 채팅 4건은 `lookup`만, 송금 요구가 있는 채팅은 `call, lookup`(통화 위험), 일반 채팅은 `call`. PipelineError 없음 | `.env`의 TypeSafe 키 사용. 일회성 스크립트이며 테스트로 추가하지 않음 |
+| `uv run --locked pytest -q` (점수 반영) | 233 passed | 새 테스트: 위험 계좌·전화·URL 전용 채팅이 F1·F3 40점, unknown은 call 없음, 기존 위험 점수에 더함, 재시도 시 중복 반영 없음 |
+| BE 브리지 테스트(`AGENT_DIR`=이 브랜치) | 35 passed | 기존 agent(main)로는 번호 전용 채팅 1건 실패: 병합 순서 근거 |
+| offline CLI `--chat "이 계좌로 보내래요 328-61-21-1967524"` | 통화 상태 위험 40, 계좌 risky | |
 | 실제 Jev·Haiku 전체 경로(채팅 4건 + 캐시 재사용 1건) | Haiku가 매번 요청 값 그대로 `check_account`·`check_phone`을 한 번씩 호출. 사기 계좌·전화는 risky, `02-123-4567`·`1588-1234`는 unknown. 송금 요구 채팅만 `call, lookup`(통화 위험 50), 나머지는 `lookup`만. 같은 계좌를 다른 메시지로 보내면 Haiku 호출 없이 캐시 사용 | `.env`의 Anthropic·TypeSafe 키 사용. Safe Browsing 키가 없어 live URL 조회는 이번에 확인하지 않음. 일회성 스크립트 |
 
 ## 남은 사항과 다음 행동
 
-BE 브리지와 FE가 `lookup_analyses`를 읽어 표시하도록 별도 저장소에서 후속 작업한다. PR #22 리뷰·병합 후 change 상태를 완료로 바꾼다.
+BE·FE 후속 변경은 사용자 요청으로 커밋해 `dev` 대상 PR을 만들었다: [BE #20](https://github.com/M4-Scamshield/BE_ScamShield/pull/20), [FE #33](https://github.com/M4-Scamshield/FE_Scamshield/pull/33). 사용자 요청으로 2026-12-15 BE #18 → #20(dev 병합 충돌을 trace·lookup 둘 다 유지해 해결, BE 64·브리지 34 통과) → FE #33 순서로 dev에 병합했다. 실제 Jev·Haiku로 브리지를 직접 호출해 확인했다: 송금 요구 채팅은 F1·F4·F6 60점 WARN, 계좌 `328-61-21-1967524`는 조회 risky(점수 미반영). 남은 것: dev 배포 후 실제 화면 확인. 점수 반영 PR(agent → BE 순서 병합), FE `analysisApi.ts` 주석 정리.
 
 [tasks](tasks.md), [spec](spec.md)

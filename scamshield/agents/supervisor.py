@@ -11,7 +11,7 @@ import time
 from langgraph.graph import END, START, StateGraph
 from pydantic import TypeAdapter, ValidationError
 
-from scamshield.agents.call_agent import CallPipeline, build_pipeline
+from scamshield.agents.call_agent import CallPipeline, build_pipeline, summarize
 from scamshield.agents.interfaces import Supervisor, URLAnalyst
 from scamshield.state import (
     AnalysisProgress, ChatMessage, ChatReceipt, JevDecision, NewLine, PipelineError, ProgressCallback,
@@ -35,6 +35,30 @@ def _cached(memory: dict, item: dict) -> dict | None:
     if item["type"] == "url":
         return memory["url_cache"].get(item["value"])
     return memory["lookup_cache"].get(f"{item['type']}:{item['value']}")
+
+
+# 채팅 조회가 위험이면 통화 중 같은 도구가 flagged일 때처럼 해당 상태를 위험으로 올린다.
+LOOKUP_STATES = {"account": "F1", "phone": "F3", "url": "F3"}
+LOOKUP_RESPONSES = {
+    "account": "사기 신고 이력이 있는 계좌입니다. 송금하지 말고 통화를 끊으세요.",
+    "phone": "사기 신고 이력이 있는 전화번호입니다. 이 번호로 전화하지 말고 통화를 끊으세요.",
+    "url": "위험한 링크입니다. 접속하거나 앱을 설치하지 말고 통화를 끊으세요.",
+}
+
+
+def _score_lookups(memory: dict, hits: list[tuple[dict, int]], now: float) -> None:
+    """위험 조회 결과(item, 채팅 seq)를 통화 상태 handled에 넣는다. 이미 위험인 상태는 근거 seq만 더한다."""
+    handled = memory["call_state"]["handled"]
+    for item, seq in hits:
+        code = LOOKUP_STATES[item["type"]]
+        current = handled.get(code)
+        if current and current["judgment"] == "risky":
+            current["evidence_seqs"] = sorted(set(current["evidence_seqs"]) | {seq})
+            continue
+        handled[code] = {
+            "judgment": "risky", "reason": _cached(memory, item)["reason"], "response": LOOKUP_RESPONSES[item["type"]],
+            "actions": [], "evidence_seqs": [seq], "context_seqs": [], "judged_at": now,
+        }
 
 
 def _fingerprint(message: dict) -> str:
@@ -209,12 +233,25 @@ def build_supervisor_graph(call_pipeline: CallPipeline, supervisor: Supervisor, 
                     results[item["value"]] = cached
                 else:
                     numbers[f"{item['type']}:{item['value']}"] = cached
+        # 새 채팅의 위험 조회와 이번에 새로 조회한 위험 값만 점수에 넣는다. 재시도 채팅의 이미 넣은 값은 다시 넣지 않는다.
+        new_ids = {message["id"] for message in state["call_chat"]}
+        fresh = {("url", item["url"]) for item in state["url_analyses"]} | {(item["type"], item["value"]) for item in state["lookup_analyses"]}
+        hits = [
+            (item, message["seq"]) for message in state["chat"] for item in state["chat_lookups"].get(message["id"], [])
+            if (message["id"] in new_ids or (item["type"], item["value"]) in fresh)
+            and (_cached(memory, item) or {}).get("judgment") == "risky"
+        ]
+        call = state["call"]
+        if hits:
+            _score_lookups(memory, hits, state["now"])
+            call_state = memory["call_state"]
+            call = {"states": {}, "state_analyses": [], **(call or {}), **summarize(call_state, state["now"]), "state": call_state}
         failures = list(memory["call_state"]["failures"].values())
         analysis_status = "failed" if failures else "completed"
         if state.get("on_progress"):
             state["on_progress"](AnalysisProgress(status=analysis_status, failures=failures, seqs=[line["seq"] for line in state["appended_lines"]]))
         return {"outcome": {
-            "call": state["call"], "url_analyses": list(results.values()),
+            "call": call, "url_analyses": list(results.values()),
             "lookup_analyses": list(numbers.values()), "routes": state["routes"],
             "appended_lines": state["appended_lines"], "state": memory,
             "analysis_status": analysis_status, "failures": failures,

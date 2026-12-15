@@ -17,9 +17,11 @@
 
 **Supervisor.** 아직 조회하지 않은 URL·계좌·전화번호를 함께 조회 대기 목록 `pending_lookups`(`[{type, value}]`, type은 `url`·`account`·`phone`)로 모은다. 조회 경로 이름은 `url`에서 `lookup`으로 바꾸며, 응답 `routes` 값도 `lookup`이 된다. 이는 의도한 계약 변경이고 BE 브리지는 `routes`를 사용하지 않는다. `pending_lookups`가 비어 있지 않으면 `lookup`이 필수, 비어 있으면 금지다.
 
-경로 규칙은 URL의 기존 규칙을 번호로 넓힌다. 조회 값이 하나도 없는 새 채팅과 새 STT는 `call`이 필수다. 조회 값이 있는 채팅의 `call` 여부는 Jev가 정한다(조회만 요청한 채팅은 call 불필요). offline은 URL·번호를 뺀 텍스트가 남으면 `call`도 실행한다. 함께 통화 분석되더라도 조회 결과는 점수에 반영하지 않는다. 번호 결과는 통화 범위 캐시에 `종류:값` 키로 저장하고 오류는 캐시하지 않는다. 채팅 처리 상태의 `urls_done`은 메시지의 모든 조회(URL·번호) 완료를 뜻한다.
+경로 규칙은 URL의 기존 규칙을 번호로 넓힌다. 조회 값이 하나도 없는 새 채팅과 새 STT는 `call`이 필수다. 조회 값이 있는 채팅의 `call` 여부는 Jev가 정한다(조회만 요청한 채팅은 call 불필요). offline은 URL·번호를 뺀 텍스트가 남으면 `call`도 실행한다. 번호 결과는 통화 범위 캐시에 `종류:값` 키로 저장하고 오류는 캐시하지 않는다. 채팅 처리 상태의 `urls_done`은 메시지의 모든 조회(URL·번호) 완료를 뜻한다.
 
-**응답.** `SupervisorOutcome`에 `lookup_analyses: [{type, value, judgment, reason, tool}]`를 추가한다. `type`은 `account`·`phone`, `tool`은 URL과 같은 `{status, detail, is_mock}`이다. `url_analyses`의 형식과 내용은 바꾸지 않는다. 조회 결과는 통화 점수·상태에 합산하지 않는다.
+**응답.** `SupervisorOutcome`에 `lookup_analyses: [{type, value, judgment, reason, tool}]`를 추가한다. `type`은 `account`·`phone`, `tool`은 URL과 같은 `{status, detail, is_mock}`이다. `url_analyses`의 형식과 내용은 바꾸지 않는다.
+
+**점수 반영.** 위험(`risky`) 조회 결과는 통화 중 같은 도구가 `flagged`일 때처럼 통화 상태를 위험으로 올린다: 계좌는 F1, 전화번호·URL은 F3(각 40점, 기존 점수 계산·경고 규칙 그대로). 이미 위험인 상태는 근거 seq만 더한다. 새 채팅의 결과와 이번 요청에 새로 조회한 값만 넣고, 재시도 채팅에서 이미 넣은 값은 다시 넣지 않는다. 통화 분석 없이 조회만 했어도 이렇게 상태가 바뀌면 `call`에 다시 계산한 통화 결과를 담는다. `unknown`·`error`는 점수에 넣지 않는다(2026-12-15 사용자 결정).
 
 ## 정상·실패 조건
 
@@ -35,6 +37,7 @@
 - 도구 미호출·다른 값 호출 → `error`, 캐시되지 않음.
 - 한 채팅에 URL·계좌·전화가 함께 있으면 각각 결과. 다른 ID의 채팅이 같은 값을 보내면 캐시 재사용. 완료한 채팅 재전송은 다시 조회하지 않음.
 - URL만 있는 채팅의 `url_analyses`와 기존 테스트 결과 유지. offline도 같은 범위로 동작.
+- 위험 계좌만 있는 채팅 → Jev 통화 감지 없이 `call` 위험·40점·근거 seq. 위험 전화·URL → F3. `unknown` → `call` 없음. 기존 위험 상태에는 근거 seq만 추가.
 
 ## 관련 상위 설계와 기준 문서
 
