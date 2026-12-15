@@ -73,6 +73,6 @@ Codex CLI(`gpt-6-luna`, read-only)로 리뷰했다. 기본 설정 모델 `gpt-6.
 
 ## 남은 사항과 다음 행동
 
-BE·FE 후속 변경은 사용자 요청으로 커밋해 `dev` 대상 PR을 만들었다: [BE #20](https://github.com/M4-Scamshield/BE_ScamShield/pull/20), [FE #33](https://github.com/M4-Scamshield/FE_Scamshield/pull/33). 사용자 요청으로 2026-12-15 BE #18 → #20(dev 병합 충돌을 trace·lookup 둘 다 유지해 해결, BE 64·브리지 34 통과) → FE #33 순서로 dev에 병합했다. 실제 Jev·Haiku로 브리지를 직접 호출해 확인했다: 송금 요구 채팅은 F1·F4·F6 60점 WARN, 계좌 `328-61-21-1967524`는 조회 risky(점수 미반영). 남은 것: dev 배포 후 실제 화면 확인. 점수 반영 PR(agent → BE 순서 병합), FE `analysisApi.ts` 주석 정리.
+BE·FE 후속 변경은 사용자 요청으로 커밋해 `dev` 대상 PR을 만들었다: [BE #20](https://github.com/M4-Scamshield/BE_ScamShield/pull/20), [FE #33](https://github.com/M4-Scamshield/FE_Scamshield/pull/33). 사용자 요청으로 2026-12-15 BE #18 → #20(dev 병합 충돌을 trace·lookup 둘 다 유지해 해결, BE 64·브리지 34 통과) → FE #33 순서로 dev에 병합했다. 실제 Jev·Haiku로 브리지를 직접 호출해 확인했다: 송금 요구 채팅은 F1·F4·F6 60점 WARN, 계좌 `328-61-21-1967524`는 조회 risky(점수 미반영). 남은 것: dev 배포 후 실제 화면 확인. 점수 반영 PR [agent #26](https://github.com/M4-Scamshield/scam-agent/pull/26) → [BE #21](https://github.com/M4-Scamshield/BE_ScamShield/pull/21) 순서로 병합, FE `analysisApi.ts` 주석 정리.
 
 [tasks](tasks.md), [spec](spec.md)
